@@ -1,0 +1,100 @@
+<%
+  const d0 = (typeof d !== 'undefined' && d) || { carrier: {}, sti: {} };
+  const isStaff = typeof staffMode !== 'undefined' && staffMode;
+  const sel = (a, b) => (a === b ? 'selected' : '');
+%>
+<fieldset>
+  <legend>Test details</legend>
+  <div class="form-row">
+    <div class="field">
+      <label for="testDate"><%= isStaff ? 'Sample collection date' : 'Date of test' %></label>
+      <input id="testDate" name="testDate" type="date" value="<%= d0.testDate || '' %>" <%= isStaff ? 'required' : '' %>>
+    </div>
+    <% if (!isStaff) { %>
+    <div class="field">
+      <label for="labName">Lab or clinic (optional)</label>
+      <input id="labName" name="labName" type="text" maxlength="120" value="<%= d0.labName || '' %>" placeholder="e.g. my OB's office">
+    </div>
+    <% } %>
+    <div class="field">
+      <label for="bloodType">Blood type</label>
+      <select id="bloodType" name="bloodType">
+        <% C.BLOOD_TYPES.forEach(b => { %><option value="<%= b %>" <%= sel(d0.bloodType, b) %>><%= b || 'Unknown' %></option><% }) %>
+      </select>
+    </div>
+    <div class="field">
+      <label for="rh">Rh factor</label>
+      <select id="rh" name="rh">
+        <% C.RH.forEach(r => { %><option value="<%= r %>" <%= sel(d0.rh, r) %>><%= r ? r[0].toUpperCase() + r.slice(1) : 'Unknown' %></option><% }) %>
+      </select>
+    </div>
+  </div>
+</fieldset>
+
+<fieldset>
+  <legend>Carrier screening</legend>
+  <p class="help">Leave "Not tested" for anything your report doesn't cover. Gaps are fine; we'll point them out.</p>
+  <div class="table-wrap">
+    <table class="result-table">
+      <thead><tr><th>Condition</th><th>Gene</th><th>Result</th></tr></thead>
+      <tbody>
+        <% C.CONDITIONS.forEach(c => { %>
+          <tr>
+            <td><label for="carrier_<%= c.id %>"><%= c.name %></label><% if (c.inheritance === 'XL') { %> <span class="badge badge-muted">X-linked</span><% } %></td>
+            <td class="gene"><%= c.gene %></td>
+            <td><select id="carrier_<%= c.id %>" name="carrier_<%= c.id %>">
+              <% C.CARRIER_STATUSES.forEach(s => { %><option value="<%= s.id %>" <%= sel(d0.carrier[c.id] || 'not_tested', s.id) %>><%= s.label %></option><% }) %>
+            </select></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</fieldset>
+
+<fieldset>
+  <legend>Chromosomes</legend>
+  <div class="field">
+    <label for="karyotype">Karyotype result</label>
+    <select id="karyotype" name="karyotype">
+      <% C.KARYOTYPES.forEach(k => { %><option value="<%= k.id %>" <%= sel(d0.karyotype || 'not_tested', k.id) %>><%= k.label %></option><% }) %>
+    </select>
+  </div>
+</fieldset>
+
+<fieldset>
+  <legend>Sexual health (STI panel)</legend>
+  <div class="form-row">
+    <div class="field">
+      <label for="stiTestDate">Date of STI test</label>
+      <input id="stiTestDate" name="stiTestDate" type="date" value="<%= d0.stiTestDate || '' %>">
+      <span class="help">Defaults to the test date above.</span>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="result-table">
+      <thead><tr><th>Infection</th><th>Result</th></tr></thead>
+      <tbody>
+        <% C.STIS.forEach(s => { %>
+          <tr><td><label for="sti_<%= s.id %>"><%= s.name %></label></td>
+            <td><select id="sti_<%= s.id %>" name="sti_<%= s.id %>">
+              <% C.STI_STATUSES.forEach(o => { %><option value="<%= o.id %>" <%= sel(d0.sti[s.id] || 'not_tested', o.id) %>><%= o.label %></option><% }) %>
+            </select></td></tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</fieldset>
+
+<fieldset>
+  <legend>Document & notes</legend>
+  <div class="field file-drop">
+    <label for="file"><%= isStaff ? 'Attach the signed lab report (optional)' : 'Upload your report (optional)' %></label>
+    <input id="file" name="file" type="file" accept="application/pdf,image/png,image/jpeg">
+    <span class="help">PDF, PNG or JPEG up to 10 MB. Encrypted before it's stored.</span>
+  </div>
+  <div class="field">
+    <label for="notes">Notes (optional)</label>
+    <textarea id="notes" name="notes" maxlength="1000"><%= d0.notes || '' %></textarea>
+  </div>
+</fieldset>

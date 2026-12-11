@@ -1,0 +1,79 @@
+<%- include('partials/head') %>
+<%
+  const d = rep.data;
+  const stiVisible = !viewingPartner || (typeof showSti !== 'undefined' && showSti);
+  const label = (list, id) => (list.find(x => x.id === id) || {}).label || id;
+  const tone = s => ({ carrier: 'badge-moderate', affected: 'badge-high', positive: 'badge-high', negative: 'badge-verified' }[s] || 'badge-muted');
+%>
+<div class="container">
+  <div class="page-head">
+    <div class="eyebrow"><%= viewingPartner ? `Shared with you by ${owner.alias}` : 'Your report' %></div>
+    <h1><%= rep.lab_name || 'Health report' %></h1>
+    <div class="btn-row">
+      <% if (rep.verified) { %><span class="badge badge-verified">Lab-verified</span><% } else { %><span class="badge badge-self">Self-reported</span><% } %>
+      <span class="muted small">Test date <%= H.fmtDate(rep.test_date) %> · added <%= H.fmtDate(rep.created_at) %></span>
+    </div>
+  </div>
+
+  <% if (d.notes) { %><div class="alert alert-warn"><%= d.notes %></div><% } %>
+
+  <div class="grid grid-2 grid-top">
+    <div class="card">
+      <h3>Blood & chromosomes</h3>
+      <dl class="kv">
+        <dt>Blood type</dt><dd><%= d.bloodType || 'Unknown' %></dd>
+        <dt>Rh factor</dt><dd><%= d.rh ? d.rh[0].toUpperCase() + d.rh.slice(1) : 'Unknown' %></dd>
+        <dt>Karyotype</dt><dd><%= label(C.KARYOTYPES, d.karyotype || 'not_tested') %></dd>
+      </dl>
+      <% if (rep.file_name) { %>
+        <hr class="soft">
+        <a class="btn btn-ghost btn-sm" href="<%= viewingPartner ? '/results/partner-file' : `/reports/${rep.id}/file` %>" target="_blank" rel="noopener">📎 Open <%= rep.file_name %></a>
+      <% } %>
+    </div>
+
+    <div class="card">
+      <h3>Sexual health</h3>
+      <% if (!stiVisible) { %>
+        <p class="muted"><%= owner.alias %> hasn't chosen to share STI results.</p>
+      <% } else if (!Object.keys(d.sti || {}).length) { %>
+        <p class="muted">No STI panel in this report.</p>
+      <% } else { %>
+        <p class="small muted">Tested <%= H.fmtDate(d.stiTestDate) %></p>
+        <ul class="price-list">
+          <% C.STIS.forEach(s => { const v = d.sti[s.id] || 'not_tested'; %>
+            <li><span><%= s.name %></span><span class="badge <%= tone(v) %>"><%= label(C.STI_STATUSES, v) %></span></li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </div>
+  </div>
+
+  <div class="card mt-2">
+    <h3>Carrier screening</h3>
+    <div class="table-wrap">
+      <table class="result-table">
+        <thead><tr><th>Condition</th><th>Gene</th><th>Inheritance</th><th>Result</th></tr></thead>
+        <tbody>
+          <% C.CONDITIONS.forEach(c => { const v = (d.carrier || {})[c.id] || 'not_tested'; %>
+            <tr><td><%= c.name %></td><td class="gene"><%= c.gene %></td>
+              <td class="small"><%= c.inheritance === 'AR' ? 'Recessive' : 'X-linked' %></td>
+              <td><span class="badge <%= tone(v) %>"><%= label(C.CARRIER_STATUSES, v) %></span></td></tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="btn-row mt-2 no-print">
+    <% if (viewingPartner) { %>
+      <a class="btn btn-ghost" href="/results">← Back to couple results</a>
+    <% } else { %>
+      <a class="btn btn-ghost" href="/reports">← All reports</a>
+      <form method="post" action="/reports/<%= rep.id %>/delete">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button class="btn btn-danger" type="submit">Delete this report</button>
+      </form>
+    <% } %>
+  </div>
+</div>
+<%- include('partials/foot') %>

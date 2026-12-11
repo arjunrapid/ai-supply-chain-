@@ -1,0 +1,90 @@
+<%- include('partials/head') %>
+<%
+  const boroughs = [...new Set(C.HOSPITALS.map(h => h.borough))];
+  const minDate = H.isoToday();
+  const member = user && user.role === 'member';
+%>
+<div class="container">
+  <div class="page-head">
+    <div class="eyebrow">Testing in New York City</div>
+    <h1>Get tested near you</h1>
+    <p>Book carrier screening, an STI panel, a karyotype or genetic counseling. When you book through Entwine, the lab sends results straight
+      to your private account with a <span class="badge badge-verified">Lab-verified</span> badge.</p>
+  </div>
+
+  <div class="alert alert-warn">
+    <strong>Pilot directory.</strong> These are real NYC institutions offering these kinds of services. Entwine is <em>not yet affiliated</em> with them:
+    they're the prospective partners for our New York launch. Prices are estimated self-pay ranges, to be confirmed with the provider. Insurance often covers
+    physician-ordered carrier screening, and NYC Health Department clinics test for STIs free of charge.
+  </div>
+
+  <form class="filters" method="get" action="/hospitals">
+    <div class="field">
+      <label for="borough">Borough</label>
+      <select id="borough" name="borough">
+        <option value="">All boroughs</option>
+        <% boroughs.forEach(b => { %><option <%= borough === b ? 'selected' : '' %>><%= b %></option><% }) %>
+      </select>
+    </div>
+    <div class="field">
+      <label for="service">Service</label>
+      <select id="service" name="service">
+        <option value="">All services</option>
+        <% C.PACKAGES.forEach(p => { %><option value="<%= p.id %>" <%= pkg === p.id ? 'selected' : '' %>><%= p.name %></option><% }) %>
+      </select>
+    </div>
+    <button class="btn btn-ghost" type="submit">Filter</button>
+    <% if (borough || pkg) { %><a class="small" href="/hospitals">Clear</a><% } %>
+  </form>
+
+  <% if (!hospitals.length) { %>
+    <div class="card empty"><h3>No locations match</h3><p>Try another borough or service.</p></div>
+  <% } %>
+
+  <div class="grid grid-2">
+    <% hospitals.forEach(h => { const offered = C.PACKAGES.filter(p => h.prices[p.id]); %>
+      <article class="card hospital" id="h-<%= h.id %>">
+        <header>
+          <h3><%= h.name %></h3>
+          <small class="muted"><%= h.address %></small>
+          <div class="btn-row mt-1">
+            <span class="badge badge-muted"><%= h.borough %></span>
+            <span class="badge badge-plum">Prospective partner</span>
+          </div>
+        </header>
+        <p class="small mb-0"><%= h.dept %></p>
+        <ul class="price-list">
+          <% offered.forEach(p => { %>
+            <li><span><%= p.name %><small class="muted block"><%= p.turnaround %></small></span><strong><%= H.fmtPrice(h.prices[p.id]) %></strong></li>
+          <% }) %>
+        </ul>
+        <% if (member) { %>
+          <details class="book">
+            <summary>Book a test here</summary>
+            <form class="form" method="post" action="/bookings">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <input type="hidden" name="hospital_id" value="<%= h.id %>">
+              <div class="form-row">
+                <div class="field">
+                  <label for="pkg-<%= h.id %>">Test</label>
+                  <select id="pkg-<%= h.id %>" name="package_id">
+                    <% offered.forEach(p => { %><option value="<%= p.id %>" <%= pkg === p.id ? 'selected' : '' %>><%= p.name %> (<%= H.fmtPrice(h.prices[p.id]) %>)</option><% }) %>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="date-<%= h.id %>">Preferred date</label>
+                  <input id="date-<%= h.id %>" name="preferred_date" type="date" min="<%= minDate %>" required>
+                </div>
+              </div>
+              <button class="btn btn-primary btn-sm" type="submit">Request appointment</button>
+              <p class="help mb-0">You'll get a booking code. The lab sees only your code and alias, and confirms with you.</p>
+            </form>
+          </details>
+        <% } else if (!user) { %>
+          <a class="btn btn-ghost btn-sm w-auto" href="/login?next=/hospitals">Sign in to book</a>
+        <% } %>
+      </article>
+    <% }) %>
+  </div>
+</div>
+<%- include('partials/foot') %>

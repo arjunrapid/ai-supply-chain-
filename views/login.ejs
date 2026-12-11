@@ -1,0 +1,44 @@
+<%- include('partials/head') %>
+<div class="narrow">
+  <div class="page-head">
+    <h1>Welcome back</h1>
+    <p>Sign in to your private Entwine account. Lab staff sign in here too.</p>
+  </div>
+
+  <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
+
+  <div class="grid grid-2">
+    <form class="form card" method="post" action="/login">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <input type="hidden" name="next" value="<%= next %>">
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="username" required value="<%= email %>">
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+      </div>
+      <button class="btn btn-primary" type="submit">Sign in</button>
+      <p class="small muted mb-0">New here? <a href="/signup">Create a private account</a>.</p>
+    </form>
+
+    <% if (demo) { %>
+    <div class="card card-flat">
+      <h3>Try the demo</h3>
+      <p class="small muted">All demo data is simulated. Member password: <span class="code">entwine-demo</span></p>
+      <table class="data">
+        <tbody>
+          <tr><td><span class="code">maya@entwine.test</span></td><td>Linked couple, both consented: see full results</td></tr>
+          <tr><td><span class="code">daniel@entwine.test</span></td><td>Maya's partner</td></tr>
+          <tr><td><span class="code">jordan@entwine.test</span></td><td>New member. Link with pair code <span class="code">DEMO-2026</span></td></tr>
+          <tr><td><span class="code">sam@entwine.test</span></td><td>Owner of pair code DEMO-2026</td></tr>
+        </tbody>
+      </table>
+      <p class="small muted mt-1 mb-0">Lab staff: <span class="code">lab.nyu@entwine.test</span> / <span class="code">entwine-staff</span>
+        (Jordan has a pending booking there).</p>
+    </div>
+    <% } %>
+  </div>
+</div>
+<%- include('partials/foot') %>

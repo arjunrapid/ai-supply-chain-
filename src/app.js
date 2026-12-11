@@ -1,0 +1,169 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const express = require('express');
+const helmet = require('helmet');
+const multer = require('multer');
+
+const sec = require('./security');
+const { openDb } = require('./db');
+const { createStore } = require('./store');
+const C = require('./catalog');
+const H = require('./helpers');
+
+const ROOT = path.join(__dirname, '..');
+const SESSION_COOKIE = 'ent_sid';
+const CSRF_COOKIE = 'ent_csrf';
+
+const MESSAGES = {
+  welcome: 'Welcome to Entwine. Your account is anonymous: your partner only ever sees your alias.',
+  loggedout: 'You have been signed out.',
+  report_saved: 'Report saved and encrypted.',
+  report_deleted: 'Report deleted.',
+  booked: 'Booking requested. Bring your booking code and a photo ID to the appointment.',
+  booking_cancelled: 'Booking cancelled.',
+  requested: 'Request sent. Your partner needs to accept it from their Partner page.',
+  accepted: 'You are now linked. Nothing is shared until you both give consent.',
+  declined: 'Request declined.',
+  cancelled: 'Request cancelled.',
+  ended: 'Link ended. All sharing between you has stopped.',
+  code_regenerated: 'New pair code created. The old one no longer works.',
+  consent_saved: 'Your sharing choices are saved.',
+  consent_revoked: 'Consent withdrawn. Your partner can no longer see anything from you.',
+  alias_saved: 'Alias updated.',
+  status_updated: 'Booking updated.',
+  results_sent: 'Verified results delivered to the patient\'s Entwine account.'
+};
+
+const ERRORS = {
+  code_not_found: 'No one is available with that pair code. Check it with your partner.',
+  own_code: 'That is your own pair code. Ask your partner for theirs.',
+  already_linked: 'One of you is already linked to a partner. End that link first.',
+  already_requested: 'You already have a pending request. Cancel it to send a new one.',
+  they_requested_you: 'This person has already sent you a request — accept it below.',
+  not_found: 'That request is no longer available.',
+  rate: 'Too many attempts. Please wait a few minutes and try again.',
+  csrf: 'Your session expired. Please try again.'
+};
+
+function parseCookies(header) {
+  const out = {};
+  for (const part of String(header || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i < 0) continue;
+    const k = part.slice(0, i).trim();
+    if (k) out[k] = decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return out;
+}
+
+function createApp(opts = {}) {
+  const dataDir = opts.dataDir || process.env.ENTWINE_DATA_DIR || path.join(ROOT, 'data');
+  fs.mkdirSync(dataDir, { recursive: true });
+  sec.initKey(dataDir);
+  const db = openDb(opts.dbFile || path.join(dataDir, 'entwine.db'));
+  const store = createStore(db, dataDir);
+  const production = process.env.NODE_ENV === 'production';
+
+  const app = express();
+  app.set('view engine', 'ejs');
+  app.set('views', path.join(ROOT, 'views'));
+  app.disable('x-powered-by');
+  if (production) app.set('trust proxy', 1);
+
+  app.use(helmet({
+    contentSecurityPolicy: {
+      useDefaults: true,
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'"],
+        imgSrc: ["'self'", 'data:'],
+        formAction: ["'self'"],
+        frameAncestors: ["'none'"],
+        upgradeInsecureRequests: production ? [] : null
+      }
+    },
+    referrerPolicy: { policy: 'no-referrer' }
+  }));
+  app.use(express.static(path.join(ROOT, 'public'), { maxAge: production ? '1d' : 0 }));
+  app.use(express.urlencoded({ extended: false, limit: '100kb' }));
+
+  const cookieOpts = { httpOnly: true, sameSite: 'lax', secure: production, path: '/' };
+
+  // ---- session ----
+  app.use((req, res, next) => {
+    const cookies = parseCookies(req.headers.cookie);
+    req.cookies = cookies;
+    const s = store.getSession(cookies[SESSION_COOKIE]);
+    req.user = s ? s.user : null;
+    if (s) {
+      req.csrfToken = s.csrf;
+      res.set('Cache-Control', 'no-store');
+    } else {
+      req.csrfToken = cookies[CSRF_COOKIE];
+      if (!req.csrfToken) {
+        req.csrfToken = sec.randomToken(24);
+        res.cookie(CSRF_COOKIE, req.csrfToken, { ...cookieOpts, sameSite: 'strict' });
+      }
+    }
+    next();
+  });
+
+  // ---- view locals ----
+  app.use((req, res, next) => {
+    Object.assign(res.locals, {
+      user: req.user, csrf: req.csrfToken, path: req.path, C, H,
+      flash: MESSAGES[req.query.m] || null, flashError: ERRORS[req.query.e] || null,
+      title: 'Entwine', demo: process.env.ENTWINE_SEED !== 'off'
+    });
+    next();
+  });
+
+  // ---- CSRF (multipart routes call verifyCsrf themselves after parsing) ----
+  function verifyCsrf(req, res, next) {
+    const sent = req.body && req.body._csrf;
+    if (!sent || !sec.safeEqual(sent, req.csrfToken)) {
+      return res.status(403).render('error', { title: 'Session expired', message: ERRORS.csrf, status: 403 });
+    }
+    next();
+  }
+  app.use((req, res, next) => {
+    if (req.method === 'POST' && !req.is('multipart/form-data')) return verifyCsrf(req, res, next);
+    next();
+  });
+
+  const ctx = {
+    store, verifyCsrf, production,
+    login(res, userId) {
+      res.cookie(SESSION_COOKIE, store.createSession(userId), { ...cookieOpts, maxAge: 7 * 86400000 });
+    },
+    logout(req, res) {
+      if (req.cookies[SESSION_COOKIE]) store.deleteSession(req.cookies[SESSION_COOKIE]);
+      res.clearCookie(SESSION_COOKIE, { path: '/' });
+    }
+  };
+
+  app.use(require('./routes/public')(ctx));
+  app.use(require('./routes/auth')(ctx));
+  app.use(require('./routes/member')(ctx));
+  app.use(require('./routes/couple')(ctx));
+  app.use(require('./routes/staff')(ctx));
+
+  app.use((req, res) => res.status(404).render('error', { title: 'Not found', message: 'We couldn\'t find that page.', status: 404 }));
+
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, req, res, next) => {
+    if (err instanceof multer.MulterError) {
+      const message = err.code === 'LIMIT_FILE_SIZE' ? 'That file is larger than 10 MB.' : 'The upload could not be processed.';
+      return res.status(400).render('error', { title: 'Upload problem', message, status: 400 });
+    }
+    console.error(err);
+    res.status(500).render('error', { title: 'Something went wrong', message: 'Please try again in a moment.', status: 500 });
+  });
+
+  setInterval(() => store.purgeSessions(), 3600000).unref();
+  return { app, store, db };
+}
+
+module.exports = { createApp };

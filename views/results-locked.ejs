@@ -1,0 +1,19 @@
+<%- include('partials/head') %>
+<div class="narrow">
+  <div class="page-head">
+    <div class="eyebrow">Couple results</div>
+    <h1>Waiting for two yeses</h1>
+    <p>Your results with <strong><%= link.partner.alias %></strong> stay sealed until you have both consented. Nobody, including us, shows either of you anything before then.</p>
+  </div>
+  <div class="card">
+    <ul class="price-list">
+      <li><span>You</span><span class="badge <%= mine.genetics ? 'badge-verified' : 'badge-muted' %>"><%= mine.genetics ? 'Consented' : 'Not yet' %></span></li>
+      <li><span><%= link.partner.alias %></span><span class="badge <%= theirs.genetics ? 'badge-verified' : 'badge-muted' %>"><%= theirs.genetics ? 'Consented' : 'Not yet' %></span></li>
+    </ul>
+    <p class="mt-2 mb-0">
+      <% if (!mine.genetics) { %><a class="btn btn-primary" href="/partner#consent">Review & give consent</a>
+      <% } else { %><span class="muted">You've consented. We'll unlock results as soon as <%= link.partner.alias %> does too.</span><% } %>
+    </p>
+  </div>
+</div>
+<%- include('partials/foot') %>

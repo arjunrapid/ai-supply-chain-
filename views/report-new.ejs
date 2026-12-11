@@ -1,0 +1,24 @@
+<%- include('partials/head') %>
+<div class="narrow">
+  <div class="page-head">
+    <div class="eyebrow">Add a report</div>
+    <h1>Enter your results</h1>
+    <p>Copy the results from your lab report and attach the document. Self-reported results are labelled as such.
+      Want a <span class="badge badge-verified">Lab-verified</span> badge instead? <a href="/hospitals">Book at a NYC hospital</a>.</p>
+  </div>
+
+  <% if (errors.length) { %>
+    <div class="alert alert-error" role="alert"><strong>Please fix the following:</strong>
+      <ul><% errors.forEach(e => { %><li><%= e %></li><% }) %></ul></div>
+  <% } %>
+
+  <form class="form" method="post" action="/reports" enctype="multipart/form-data">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <%- include('partials/report-fields', { d, staffMode: false }) %>
+    <div class="btn-row">
+      <button class="btn btn-primary" type="submit">Save encrypted report</button>
+      <a class="btn btn-ghost" href="/reports">Cancel</a>
+    </div>
+  </form>
+</div>
+<%- include('partials/foot') %>

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %></title>
+  <meta name="description" content="Entwine: private, consent-first genetic and sexual-health compatibility for serious couples in New York City.">
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="/js/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<%
+  const nav = (href, label) => {
+    const active = path === href || (href !== '/' && path.startsWith(href + '/'));
+    return `<a href="${href}"${active ? ' class="active" aria-current="page"' : ''}>${label}</a>`;
+  };
+%>
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href="<%= user ? (user.role === 'staff' ? '/staff' : '/dashboard') : '/' %>">
+      <img src="/img/logo.svg" alt="" width="34" height="34"> Entwine
+    </a>
+    <nav class="nav" aria-label="Main">
+      <% if (!user) { %>
+        <a href="/#how">How it works</a>
+        <%- nav('/hospitals', 'Testing in NYC') %>
+        <a href="/#pricing">Pricing</a>
+        <%- nav('/privacy', 'Privacy') %>
+        <%- nav('/login', 'Sign in') %>
+        <a class="btn btn-primary btn-sm" href="/signup">Get started</a>
+      <% } else if (user.role === 'staff') { %>
+        <%- nav('/staff', 'Lab portal') %>
+        <form method="post" action="/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="linklike">Sign out</button></form>
+      <% } else { %>
+        <%- nav('/dashboard', 'Dashboard') %>
+        <%- nav('/reports', 'My reports') %>
+        <%- nav('/hospitals', 'Get tested') %>
+        <%- nav('/partner', 'Partner') %>
+        <%- nav('/results', 'Results') %>
+        <%- nav('/account', 'Privacy') %>
+        <form method="post" action="/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="linklike">Sign out</button></form>
+      <% } %>
+    </nav>
+  </div>
+</header>
+<main id="main">
+<% if (flash) { %><div class="container"><div class="alert alert-ok" role="status"><%= flash %></div></div><% } %>
+<% if (flashError) { %><div class="container"><div class="alert alert-error" role="alert"><%= flashError %></div></div><% } %>

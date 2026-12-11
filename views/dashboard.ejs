@@ -1,0 +1,70 @@
+<%- include('partials/head') %>
+<%
+  const unlocked = consent && consent.mine.genetics && consent.theirs.genetics;
+  const steps = [
+    { done: !!report, title: 'Add your health report',
+      text: report ? (report.verified ? `Lab-verified by ${report.lab_name}` : 'Self-reported. Book a lab test for a verified badge.') : 'Book a test at a NYC hospital or upload a report you already have.',
+      action: report ? ['/reports', 'View reports'] : ['/reports/new', 'Add report'] },
+    { done: !!link, title: 'Link with your partner',
+      text: link ? `Linked with ${link.partner.alias}` : incoming.length ? `${incoming.length} request(s) waiting for you` : outgoing ? `Waiting for ${outgoing.partner.alias} to accept` : 'Share your pair code, or enter theirs.',
+      action: ['/partner', link ? 'Manage' : 'Link partner'] },
+    { done: !!unlocked, title: 'Both give consent',
+      text: !link ? 'Available once you are linked.' : `You: ${consent.mine.genetics ? 'consented ✓' : 'not yet'} · ${link.partner.alias}: ${consent.theirs.genetics ? 'consented ✓' : 'not yet'}`,
+      action: ['/partner#consent', 'Consent settings'] },
+    { done: false, title: 'See your results together',
+      text: unlocked ? 'Your couple results are ready.' : 'Unlocks when you both consent.',
+      action: unlocked ? ['/results', 'View results'] : null }
+  ];
+  const nowIdx = unlocked ? 3 : steps.findIndex(s => !s.done);
+%>
+<div class="container">
+  <div class="page-head">
+    <div class="eyebrow">Your private dashboard</div>
+    <h1>Hi, <%= user.alias %></h1>
+    <p>Here's where you are. Nothing about you is visible to anyone until you consent.</p>
+  </div>
+
+  <div class="grid grid-2">
+    <div>
+      <ol class="checklist">
+        <% steps.forEach((s, i) => { %>
+          <li class="<%= s.done ? 'done' : '' %> <%= i === nowIdx ? 'now' : '' %>">
+            <span class="dot"><%= s.done ? '✓' : i + 1 %></span>
+            <div><h3><%= s.title %></h3><p><%= s.text %></p></div>
+            <% if (s.action) { %><a class="btn <%= i === nowIdx ? 'btn-primary' : 'btn-ghost' %> btn-sm" href="<%= s.action[0] %>"><%= s.action[1] %></a><% } else { %><span></span><% } %>
+          </li>
+        <% }) %>
+      </ol>
+    </div>
+
+    <div class="stack">
+      <div class="card">
+        <h3>Your private pair code</h3>
+        <p class="small muted">Give this to the person you're dating. It lets them send you a link request, nothing more.</p>
+        <span class="paircode"><%= user.pair_code %></span>
+      </div>
+
+      <div class="card">
+        <h3>Upcoming tests</h3>
+        <% if (!bookings.length) { %>
+          <p class="muted">No upcoming appointments.</p>
+          <a class="btn btn-ghost btn-sm" href="/hospitals">Find a NYC testing location</a>
+        <% } else { %>
+          <ul class="price-list">
+            <% bookings.forEach(b => { const h = C.hospitalById(b.hospital_id); %>
+              <li><span><strong><%= C.packageById(b.package_id).name %></strong><br><small class="muted"><%= h.name %> · <%= H.fmtDate(b.preferred_date) %></small></span>
+                <span><span class="badge badge-plum"><%= b.status %></span><br><span class="code small"><%= b.code %></span></span></li>
+            <% }) %>
+          </ul>
+          <a class="small" href="/bookings">Manage bookings →</a>
+        <% } %>
+      </div>
+
+      <div class="alert alert-info mb-0">
+        <strong>Tip:</strong> lab-verified results carry more weight with your partner. Book at a <a href="/hospitals">NYC partner hospital</a>
+        and results arrive here automatically.
+      </div>
+    </div>
+  </div>
+</div>
+<%- include('partials/foot') %>

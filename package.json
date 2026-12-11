@@ -1,0 +1,26 @@
+{
+  "name": "entwine",
+  "version": "1.0.0",
+  "description": "Entwine — private, consent-first health & genetic compatibility for serious couples in New York City.",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node --no-warnings server.js",
+    "dev": "node --no-warnings --watch server.js",
+    "seed": "node --no-warnings src/seed.js --reset",
+    "test": "node --no-warnings --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=22.5"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "ejs": "^7.0.2",
+    "express": "^4.22.3",
+    "helmet": "^9.0.0",
+    "multer": "^2.5.0"
+  },
+  "devDependencies": {
+    "supertest": "^7.3.2"
+  }
+}

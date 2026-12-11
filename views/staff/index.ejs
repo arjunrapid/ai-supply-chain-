@@ -1,0 +1,50 @@
+<%- include('../partials/head') %>
+<div class="container">
+  <div class="page-head">
+    <div class="eyebrow">Lab portal</div>
+    <h1><%= hospital.name %></h1>
+    <p>Patients appear by booking code and alias only. Verify identity with photo ID at collection. Results you release go straight to the patient's
+      encrypted Entwine account, marked Lab-verified.</p>
+  </div>
+
+  <% if (!bookings.length) { %>
+    <div class="card empty"><div class="big">🧪</div><h3>No bookings yet</h3><p>New Entwine bookings for your location will appear here.</p></div>
+  <% } else { %>
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>Code</th><th>Patient</th><th>Test</th><th>Preferred date</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody>
+          <% bookings.forEach(b => { %>
+            <tr>
+              <td><span class="code"><%= b.code %></span></td>
+              <td><strong><%= b.alias %></strong><br><small class="muted"><%= (H.SEXES.find(s => s.id === b.sex) || {}).label || '' %> · DOB <%= H.fmtDate(b.dob) %></small></td>
+              <td><%= C.packageById(b.package_id).name %></td>
+              <td class="nowrap"><%= H.fmtDate(b.preferred_date) %></td>
+              <td><span class="badge <%= b.status === 'resulted' ? 'badge-verified' : b.status === 'cancelled' ? 'badge-muted' : 'badge-plum' %>"><%= b.status %></span></td>
+              <td>
+                <div class="btn-row">
+                  <% if (b.status === 'requested') { %>
+                    <form method="post" action="/staff/bookings/<%= b.id %>/status"><input type="hidden" name="_csrf" value="<%= csrf %>">
+                      <button class="btn btn-ghost btn-sm" name="action" value="confirm">Confirm</button></form>
+                  <% } %>
+                  <% if (['requested', 'confirmed'].includes(b.status)) { %>
+                    <form method="post" action="/staff/bookings/<%= b.id %>/status"><input type="hidden" name="_csrf" value="<%= csrf %>">
+                      <button class="btn btn-ghost btn-sm" name="action" value="collect">Sample collected</button></form>
+                  <% } %>
+                  <% if (['confirmed', 'collected'].includes(b.status)) { %>
+                    <a class="btn btn-primary btn-sm" href="/staff/bookings/<%= b.id %>/results">Enter results</a>
+                  <% } %>
+                  <% if (['requested', 'confirmed', 'collected'].includes(b.status)) { %>
+                    <form method="post" action="/staff/bookings/<%= b.id %>/status" data-confirm="Cancel booking <%= b.code %>?"><input type="hidden" name="_csrf" value="<%= csrf %>">
+                      <button class="btn btn-danger btn-sm" name="action" value="cancel">Cancel</button></form>
+                  <% } %>
+                </div>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>
+<%- include('../partials/foot') %>

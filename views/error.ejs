@@ -1,0 +1,10 @@
+<%- include('partials/head') %>
+<div class="narrow">
+  <div class="page-head center">
+    <div class="eyebrow">Error <%= status %></div>
+    <h1><%= title %></h1>
+    <p class="lead"><%= message %></p>
+    <a class="btn btn-ghost" href="<%= user ? (user.role === 'staff' ? '/staff' : '/dashboard') : '/' %>">Go back home</a>
+  </div>
+</div>
+<%- include('partials/foot') %>

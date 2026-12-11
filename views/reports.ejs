@@ -1,0 +1,42 @@
+<%- include('partials/head') %>
+<div class="container">
+  <div class="page-head">
+    <div class="eyebrow">Your health reports</div>
+    <h1>My reports</h1>
+    <p>All reports are encrypted. The one marked <strong>Used for matching</strong> is your newest lab-verified report, or your newest upload if you have none.</p>
+  </div>
+
+  <div class="btn-row mb-2">
+    <a class="btn btn-primary" href="/reports/new">Upload / enter a report</a>
+    <a class="btn btn-ghost" href="/hospitals">Book a lab test</a>
+    <a class="btn btn-ghost" href="/bookings">My bookings</a>
+  </div>
+
+  <% if (!reports.length) { %>
+    <div class="card empty">
+      <div class="big">🧬</div>
+      <h3>No reports yet</h3>
+      <p>Get tested at a NYC hospital, or upload results you already have.</p>
+    </div>
+  <% } else { %>
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>Report</th><th>Source</th><th>Test date</th><th>Added</th><th></th></tr></thead>
+        <tbody>
+          <% reports.forEach(r => { %>
+            <tr>
+              <td><strong><%= r.lab_name || 'Report' %></strong>
+                <% if (r.id === activeId) { %><br><span class="badge badge-plum">Used for matching</span><% } %>
+                <% if (r.file_name) { %><br><small class="muted">📎 <%= r.file_name %></small><% } %></td>
+              <td><% if (r.verified) { %><span class="badge badge-verified">Lab-verified</span><% } else { %><span class="badge badge-self">Self-reported</span><% } %></td>
+              <td><%= H.fmtDate(r.test_date) %></td>
+              <td><%= H.fmtDate(r.created_at) %></td>
+              <td class="right"><a class="btn btn-ghost btn-sm" href="/reports/<%= r.id %>">View</a></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>
+<%- include('partials/foot') %>

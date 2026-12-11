@@ -1,0 +1,115 @@
+# Entwine: know your future, together
+
+**Entwine** is a private, consent-first web app for couples in New York City who are getting serious. Each partner gets
+tested (at a NYC hospital, or by uploading a report they already have), the two link accounts anonymously, and **only
+when both consent** do they see their couple results: shared genetic risks for future children, sexual-health status,
+and doctor-recommended next steps.
+
+> "Two strands. One future." The name and logo come from the two strands of DNA entwined into a heart.
+
+## Quick start
+
+```bash
+npm install
+npm start            # http://localhost:3000
+npm test             # 33 tests: matching engine + end-to-end flows
+```
+
+Requires Node.js 22.5+ (uses the built-in `node:sqlite`; no database server needed). On first run it creates
+`data/` (database, encryption key, encrypted uploads) and fills it with demo accounts:
+
+| Login | Password | What you'll see |
+|---|---|---|
+| `maya@entwine.test` | `entwine-demo` | Linked couple, both consented: full results (shared cystic fibrosis gene, Rh difference, coverage gap) |
+| `daniel@entwine.test` | `entwine-demo` | Maya's partner. Can open Maya's full report because she chose to share it |
+| `jordan@entwine.test` | `entwine-demo` | New member with a pending hospital booking. Link with pair code `DEMO-2026` |
+| `sam@entwine.test` | `entwine-demo` | Owner of pair code `DEMO-2026` (sickle cell carrier) |
+| `lab.nyu@entwine.test` | `entwine-staff` | NYU lab portal: confirm Jordan's booking and release verified results |
+
+Every testing location has a lab login: `lab.<id>@entwine.test` (ids in `src/catalog.js`). Reset the demo with
+`npm run seed`. Set `ENTWINE_SEED=off` to start with an empty database and hide the demo box on the sign-in page.
+
+## How it works
+
+1. **Anonymous account.** Members pick an alias; partners only ever see the alias. Sex at birth and date of birth are
+   collected only because they change the genetic and pregnancy maths. Sign-up requires a "serious relationship" pledge.
+2. **Get tested.** Book at one of 12 NYC hospitals or clinics (with estimated prices), or upload a PDF/photo and enter
+   the results. Hospital results arrive through the **lab portal** and carry a *Lab-verified* badge; uploads are marked
+   *Self-reported*.
+3. **Link.** Each member has a private pair code. One person sends a request and the other accepts. One partner at a
+   time; linking alone shares nothing.
+4. **Double consent.** Each person sets three switches: couple results (required), STI panel, full report. Results
+   unlock only when both have consented. Either person can withdraw or end the link, and access stops immediately.
+5. **Results.** A verdict (*No shared risks* / *A few things worth discussing* / *Talk to a specialist together*),
+   each finding with the chance per pregnancy, next steps, and which NYC specialist to see.
+
+## What the matching engine checks (`src/compat.js`)
+
+- **Recessive genes** (cystic fibrosis, SMA, sickle cell, thalassemias, Tay-Sachs, Gaucher, Canavan, PKU, GJB2 hearing
+  loss and more), matched **by gene**, so a sickle cell carrier plus a beta-thalassemia carrier (both *HBB*) is caught.
+  Carrier × carrier = 25% affected per pregnancy; affected × carrier = 50%.
+- **Coverage gaps:** one partner carries a gene the other was never screened for, with the exact test that closes it.
+- **X-linked** (Fragile X, Duchenne, hemophilia A, G6PD): a carrier mother matters whatever the father's genes are.
+- **Chromosomes:** Robertsonian translocations involving chromosome 21 (the inherited form of Down syndrome) and other
+  balanced rearrangements.
+- **Rh factor:** Rh-negative mother with an Rh-positive partner (preventable with Rh immune globulin).
+- **Down syndrome by maternal age:** shown honestly as age-related, **not** inherited and not a "mismatch". About 95% of
+  cases are a random extra chromosome 21, so no pre-pregnancy couple test can rule it out. It's detected by screening
+  during pregnancy.
+- **STI panel** (HIV, syphilis, chlamydia, gonorrhea, trichomoniasis, hepatitis B/C, HSV-2) with current treatment
+  guidance (for example, U=U for HIV), retest reminders for panels older than 90 days, and a reassurance when both are clear.
+- **Same-sex couples:** combined-offspring genetics don't apply, so each partner's results are shown for donor matching.
+
+Entwine never scores a relationship or tells anyone whom to date. A shared carrier gene comes with options (IVF with
+PGT-M, prenatal diagnosis, donors), not a verdict.
+
+## Privacy & security
+
+- Report contents and uploaded files are **encrypted at rest** with AES-256-GCM (`src/security.js`). The key comes from
+  `ENTWINE_DATA_KEY` (64 hex chars) or a key file generated on first run, stored with 0600 permissions.
+- Passwords are hashed with scrypt. Sign-in takes the same time for unknown emails, sign-in attempts are rate-limited,
+  and session cookies are HttpOnly + SameSite.
+- CSRF tokens on every form; strict Content-Security-Policy (no inline scripts or styles, no third-party anything).
+- Uploads are checked by their real file content (PDF/PNG/JPEG only, 10 MB max) and served back in a sandbox.
+- Labs see booking code, alias, sex and DOB, never email. Staff can only touch their own hospital's bookings.
+- **Access log:** members see every time their partner viewed their results or report, or a lab delivered results.
+- **Delete account** removes the user, reports, files, bookings, links and consent.
+
+## NYC testing directory
+
+`src/catalog.js` lists real NYC institutions that offer these services (NYU Langone, Mount Sinai, NYP/Columbia,
+NYP/Weill Cornell, Lenox Hill, Bellevue, Montefiore, Maimonides, NYP Queens, Staten Island University Hospital, the NYC
+Health Dept. Chelsea Sexual Health Clinic, Planned Parenthood Manhattan). **Entwine has no affiliation with them.** They
+are labelled as *prospective partners*, and all prices are estimated self-pay ranges to confirm with each provider.
+Booking in the app creates a request in the (simulated) lab portal; it doesn't book a real appointment.
+
+## Project layout
+
+```
+server.js               entry point
+src/app.js              Express app: security headers, sessions, CSRF, routing
+src/compat.js           couple compatibility engine (pure functions)
+src/catalog.js          conditions, STIs, hospitals, packages, plans
+src/store.js            data access: users, reports, links, consent, bookings, access log
+src/security.js         encryption, password hashing, tokens
+src/routes/             public, auth, member, couple (partner/consent/results), staff (lab portal)
+src/seed.js             demo data
+views/                  EJS templates (server-rendered; works without JavaScript)
+public/                 CSS, logo, tiny progressive-enhancement script
+test/                   node:test suites
+```
+
+## Before a real launch
+
+This is a working prototype, not a production medical service. Before real patients use it:
+
+- **Regulation:** HIPAA (business associate agreements with each hospital), New York Civil Rights Law §79-l (written
+  informed consent and confidentiality for genetic tests), and New York's rules for clinical labs and ordering
+  providers. New York is one of the strictest states for direct-to-consumer testing, which is one reason to work
+  through hospital partners.
+- **Integrations:** real result delivery from partner labs (HL7/FHIR) instead of manual entry, and genetic-counselor
+  scheduling.
+- **Accounts:** email verification, two-factor sign-in, optional ID verification for "serious" members.
+- **Infrastructure:** managed key storage (KMS) with key rotation, Postgres, backups, audit-log retention, a penetration test.
+- **Prior art worth studying:** Dor Yeshorim, a New York-based anonymous premarital carrier-screening program that
+  reports only "compatible / not compatible", in the same spirit as Entwine's minimum-disclosure couple results.

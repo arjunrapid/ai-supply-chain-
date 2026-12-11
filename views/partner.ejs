@@ -1,0 +1,114 @@
+<%- include('partials/head') %>
+<div class="container">
+  <div class="page-head">
+    <div class="eyebrow">Partner & consent</div>
+    <h1><%= link ? `You're linked with ${link.partner.alias}` : 'Link with your partner' %></h1>
+    <p><%= link ? 'Being linked shares nothing on its own. Choose below what you are comfortable sharing. Results unlock only when you both consent.'
+                : 'Exchange pair codes with the person you are dating. One of you sends a request, the other accepts. You can only be linked with one person at a time.' %></p>
+  </div>
+
+  <% if (link) { %>
+    <div class="grid grid-2">
+      <div class="card" id="consent">
+        <h3>Your sharing consent</h3>
+        <p class="small muted">Applies only to <strong><%= link.partner.alias %></strong>. Change it or withdraw at any time; access stops immediately.</p>
+        <form class="form" method="post" action="/consent">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <label class="check"><input type="checkbox" name="share_genetics" <%= mine.genetics ? 'checked' : '' %>>
+            <span><strong>Couple compatibility results</strong> (required to unlock)<br>
+            <small class="muted">Shows shared genetic risks, Rh, chromosome and age-related pregnancy findings. Your partner learns about a carrier result only
+              where it matters for you as a couple, for example when you both carry the same gene, or you carry one they haven't been tested for.</small></span></label>
+          <label class="check"><input type="checkbox" name="share_sti" <%= mine.sti ? 'checked' : '' %>>
+            <span><strong>My STI panel</strong><br><small class="muted">Includes your sexual-health results and test date.</small></span></label>
+          <label class="check"><input type="checkbox" name="share_full" <%= mine.full ? 'checked' : '' %>>
+            <span><strong>My full report & uploaded document</strong><br><small class="muted">Lets <%= link.partner.alias %> open your complete carrier results and your uploaded file as-is.
+              Note: an uploaded document may itself contain STI results.</small></span></label>
+          <div class="btn-row">
+            <button class="btn btn-primary" type="submit">Save my choices</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="stack">
+        <div class="card">
+          <h3>Consent status</h3>
+          <ul class="price-list">
+            <li><span>You</span><span class="badge <%= mine.genetics ? 'badge-verified' : 'badge-muted' %>"><%= mine.genetics ? 'Consented' : 'Not yet' %></span></li>
+            <li><span><%= link.partner.alias %></span><span class="badge <%= theirs.genetics ? 'badge-verified' : 'badge-muted' %>"><%= theirs.genetics ? 'Consented' : 'Not yet' %></span></li>
+          </ul>
+          <% if (unlocked) { %>
+            <p class="mt-2 mb-0"><a class="btn btn-rose" href="/results">View your results together →</a></p>
+          <% } else { %>
+            <p class="small muted mt-1 mb-0">Results unlock when both of you have consented.</p>
+          <% } %>
+          <% if (theirs.genetics) { %>
+            <p class="small muted mt-1 mb-0"><%= link.partner.alias %> shares: couple results<%= theirs.sti ? ', STI panel' : '' %><%= theirs.full ? ', full report' : '' %>.</p>
+          <% } %>
+        </div>
+
+        <div class="card card-flat">
+          <h3>End this link</h3>
+          <p class="small muted">Ending the link immediately stops all sharing in both directions. It can't be undone; you would need to link again.</p>
+          <form method="post" action="/partner/end" data-confirm="End your link with <%= link.partner.alias %>? All sharing stops immediately.">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <button class="btn btn-danger btn-sm" type="submit">End link</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+  <% } else { %>
+    <div class="grid grid-2">
+      <div class="card">
+        <h3>Your private pair code</h3>
+        <p class="small muted">Share it in person or by message with the person you're dating. It reveals nothing about you; it only lets them send a request.</p>
+        <span class="paircode"><%= user.pair_code %></span>
+        <form class="mt-1" method="post" action="/partner/code" data-confirm="Create a new code? Your current code stops working.">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <button class="btn btn-ghost btn-sm" type="submit">Create a new code</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h3>Enter your partner's code</h3>
+        <% if (outgoing) { %>
+          <p>Request sent to <strong><%= outgoing.partner.alias %></strong>. Waiting for them to accept.</p>
+          <form method="post" action="/partner/cancel">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <button class="btn btn-ghost btn-sm" type="submit">Cancel request</button>
+          </form>
+        <% } else { %>
+          <form class="form" method="post" action="/partner/request">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <div class="field">
+              <label for="code">Partner's pair code</label>
+              <input id="code" name="code" type="text" placeholder="XXXX-XXXX" maxlength="20" autocomplete="off" required class="code">
+            </div>
+            <button class="btn btn-primary" type="submit">Send link request</button>
+          </form>
+        <% } %>
+      </div>
+    </div>
+
+    <% if (incoming.length) { %>
+      <div class="card mt-2">
+        <h3>Requests waiting for you</h3>
+        <ul class="price-list">
+          <% incoming.forEach(l => { %>
+            <li>
+              <span><strong><%= l.partner.alias %></strong> wants to link with you <small class="muted">· <%= H.fmtDate(l.created_at) %></small></span>
+              <span class="btn-row">
+                <form method="post" action="/partner/respond"><input type="hidden" name="_csrf" value="<%= csrf %>">
+                  <input type="hidden" name="link_id" value="<%= l.id %>"><button class="btn btn-primary btn-sm" name="action" value="accept">Accept</button></form>
+                <form method="post" action="/partner/respond"><input type="hidden" name="_csrf" value="<%= csrf %>">
+                  <input type="hidden" name="link_id" value="<%= l.id %>"><button class="btn btn-ghost btn-sm" name="action" value="decline">Decline</button></form>
+              </span>
+            </li>
+          <% }) %>
+        </ul>
+        <p class="small muted mb-0">Only accept requests from someone you know and are dating. Accepting shares nothing until you both consent.</p>
+      </div>
+    <% } %>
+  <% } %>
+</div>
+<%- include('partials/foot') %>

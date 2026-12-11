@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Entwine">
+  <defs>
+    <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6b3f93"/>
+      <stop offset="1" stop-color="#4b2a6b"/>
+    </linearGradient>
+    <linearGradient id="g2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f07a9b"/>
+      <stop offset="1" stop-color="#d94d74"/>
+    </linearGradient>
+  </defs>
+  <!-- Two strands crossing like a double helix, closing into a heart at the bottom -->
+  <path d="M32 58 C 14 46, 6 36, 8 24 C 10 12, 24 8, 32 20 C 38 30, 46 34, 52 28" fill="none" stroke="url(#g1)" stroke-width="5.5" stroke-linecap="round"/>
+  <path d="M32 58 C 50 46, 58 36, 56 24 C 54 12, 40 8, 32 20 C 26 30, 18 34, 12 28" fill="none" stroke="url(#g2)" stroke-width="5.5" stroke-linecap="round"/>
+  <g stroke="#cdb6e3" stroke-width="2.5" stroke-linecap="round">
+    <line x1="17" y1="40" x2="47" y2="40"/>
+    <line x1="23" y1="47" x2="41" y2="47"/>
+    <line x1="14" y1="16" x2="22" y2="13"/>
+    <line x1="50" y1="16" x2="42" y2="13"/>
+  </g>
+</svg>

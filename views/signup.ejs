@@ -1,0 +1,65 @@
+<%- include('partials/head') %>
+<div class="narrow">
+  <div class="page-head">
+    <div class="eyebrow">Step 1 of 4</div>
+    <h1>Create your private account</h1>
+    <p>Your partner will only ever see your alias. We ask for sex at birth and date of birth only because they change genetic and pregnancy calculations.</p>
+  </div>
+
+  <% if (errors.length) { %>
+    <div class="alert alert-error" role="alert"><strong>Please fix the following:</strong>
+      <ul><% errors.forEach(e => { %><li><%= e %></li><% }) %></ul></div>
+  <% } %>
+
+  <form class="form card" method="post" action="/signup" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="form-row">
+      <div class="field">
+        <label for="email">Email (private, for sign-in only)</label>
+        <input id="email" name="email" type="email" autocomplete="email" required value="<%= v.email || '' %>">
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="new-password" minlength="10" required>
+        <span class="help">At least 10 characters.</span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="alias">Your alias (what your partner sees)</label>
+      <input id="alias" name="alias" type="text" maxlength="40" required value="<%= v.alias || '' %>">
+      <span class="help">We suggested a random one. Use a nickname if you like, but avoid your full name.</span>
+    </div>
+
+    <div class="form-row">
+      <div class="field">
+        <label for="sex">Sex assigned at birth</label>
+        <select id="sex" name="sex" required>
+          <option value="">Select…</option>
+          <% H.SEXES.forEach(s => { %><option value="<%= s.id %>" <%= v.sex === s.id ? 'selected' : '' %>><%= s.label %></option><% }) %>
+        </select>
+      </div>
+      <div class="field">
+        <label for="dob">Date of birth</label>
+        <input id="dob" name="dob" type="date" required value="<%= v.dob || '' %>">
+      </div>
+      <div class="field">
+        <label for="borough">Borough</label>
+        <select id="borough" name="borough" required>
+          <option value="">Select…</option>
+          <% H.BOROUGHS.forEach(b => { %><option <%= v.borough === b ? 'selected' : '' %>><%= b %></option><% }) %>
+        </select>
+      </div>
+    </div>
+
+    <label class="check"><input type="checkbox" name="pledge" <%= v.pledge ? 'checked' : '' %>>
+      <span><strong>I'm here for a serious relationship.</strong> I'll only link with someone I'm genuinely dating, and I'll respect their choices about what to share.</span></label>
+    <label class="check"><input type="checkbox" name="terms" <%= v.terms ? 'checked' : '' %>>
+      <span>I understand Entwine organizes and explains results but is <strong>not a medical diagnosis</strong>, and I'll review findings with a clinician.
+        I've read the <a href="/privacy">privacy & consent policy</a>.</span></label>
+
+    <button class="btn btn-primary" type="submit">Create account</button>
+    <p class="small muted mb-0">Already have an account? <a href="/login">Sign in</a>.</p>
+  </form>
+</div>
+<%- include('partials/foot') %>

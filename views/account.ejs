@@ -1,0 +1,60 @@
+<%- include('partials/head') %>
+<div class="container">
+  <div class="page-head">
+    <div class="eyebrow">Account & privacy</div>
+    <h1>Your data, your controls</h1>
+    <p>See who has accessed your information, change your alias, or delete everything.</p>
+  </div>
+
+  <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
+
+  <div class="grid grid-2">
+    <div class="card">
+      <h3>Access log</h3>
+      <p class="small muted">Every time a partner or lab touches your data, it's recorded here.</p>
+      <% if (!log.length) { %>
+        <p class="muted">No activity yet.</p>
+      <% } else { %>
+        <ul class="price-list">
+          <% log.forEach(l => { %>
+            <li><span><strong><%= l.actor_label %></strong> <%= l.action %></span><small class="muted nowrap"><%= H.fmtDate(l.at) %></small></li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </div>
+
+    <div class="stack">
+      <div class="card">
+        <h3>Profile</h3>
+        <dl class="kv">
+          <dt>Email</dt><dd><%= user.email %> <small class="muted">(never shown to anyone)</small></dd>
+          <dt>Sex at birth</dt><dd><%= (H.SEXES.find(s => s.id === user.sex) || {}).label || '—' %></dd>
+          <dt>Age</dt><dd><%= H.ageFrom(user.dob) %></dd>
+          <dt>Borough</dt><dd><%= user.borough %></dd>
+        </dl>
+        <form class="form mt-2" method="post" action="/account/alias">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <div class="field">
+            <label for="alias">Alias</label>
+            <input id="alias" name="alias" type="text" maxlength="40" value="<%= user.alias %>">
+          </div>
+          <button class="btn btn-ghost btn-sm w-auto" type="submit">Save alias</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h3>Delete my account</h3>
+        <p class="small muted">Permanently deletes your account, reports, uploaded documents, bookings, partner link and consent. This can't be undone.</p>
+        <form class="form" method="post" action="/account/delete">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <div class="form-row">
+            <div class="field"><label for="confirm">Type DELETE</label><input id="confirm" name="confirm" type="text" autocomplete="off"></div>
+            <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password"></div>
+          </div>
+          <button class="btn btn-danger w-auto" type="submit">Delete everything</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+<%- include('partials/foot') %>

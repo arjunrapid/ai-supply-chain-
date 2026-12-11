@@ -1,0 +1,189 @@
+<%- include('partials/head') %>
+
+<section class="hero">
+  <div class="container">
+    <div>
+      <div class="eyebrow">For serious couples in New York City</div>
+      <h1>Know your future, <em>together</em>.</h1>
+      <p class="lead">Entwine is a private, consent-first way for couples who are getting serious to check their genetic and
+        sexual-health compatibility, with tests at NYC hospitals. Nothing is shared until <strong>both of you</strong> say yes.</p>
+      <ul class="hero-points">
+        <li>Anonymous by design: your partner only ever sees your alias</li>
+        <li>Lab-verified results from New York hospitals, or upload your own</li>
+        <li>Clear next steps from genetic counselors, never a verdict on your relationship</li>
+      </ul>
+      <div class="btn-row">
+        <a class="btn btn-rose" href="/signup">Create your private account</a>
+        <a class="btn btn-ghost" href="/hospitals">See NYC testing locations</a>
+      </div>
+    </div>
+
+    <div class="hero-card" aria-label="Example of a couple's results">
+      <div class="row">
+        <div class="who"><span class="avatar">CF</span><div><strong>Coral Finch 27</strong><br><small>Lab-verified · Mount Sinai</small></div></div>
+        <span class="badge badge-verified">Consented ✓</span>
+      </div>
+      <div class="row">
+        <div class="who"><span class="avatar alt">CO</span><div><strong>Cedar Otter 41</strong><br><small>Self-reported upload</small></div></div>
+        <span class="badge badge-verified">Consented ✓</span>
+      </div>
+      <div class="row"><span>Cystic fibrosis (CFTR)</span><span class="badge badge-high">Discuss with a specialist</span></div>
+      <div class="row"><span>Rh factor difference</span><span class="badge badge-moderate">Routine, preventable</span></div>
+      <div class="row"><span>STI panels (8 infections)</span><span class="badge badge-verified">Both negative</span></div>
+      <div class="row"><small class="muted">Sample results · next step: book a genetic counselor together</small></div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-alt">
+  <div class="container">
+    <div class="eyebrow">The problem</div>
+    <h2>Most carriers have no idea, until a child is born.</h2>
+    <p class="lead">Being a carrier of a recessive condition is usually silent: you're perfectly healthy. It only matters if your partner carries
+      the same gene. Many couples find out after a diagnosis instead of before a decision.</p>
+    <div class="grid grid-3 mt-2">
+      <div class="card card-flat"><h3>1 in 25</h3><p class="mb-0">people of Northern European ancestry carry cystic fibrosis.</p></div>
+      <div class="card card-flat"><h3>1 in 13</h3><p class="mb-0">Black Americans carry sickle cell trait.</p></div>
+      <div class="card card-flat"><h3>1 in 30</h3><p class="mb-0">Ashkenazi Jewish people carry Tay-Sachs disease.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="how">
+  <div class="container">
+    <div class="eyebrow">How it works</div>
+    <h2>Four steps. Two yeses. No surprises.</h2>
+    <div class="steps mt-2">
+      <div class="step"><h3>Create an anonymous account</h3><p>Pick an alias. Your name, email and photos are never shown to anyone.</p></div>
+      <div class="step"><h3>Get tested, or upload</h3><p>Book carrier screening and an STI panel at a NYC hospital, or upload a report you already have.</p></div>
+      <div class="step"><h3>Link with your partner</h3><p>Exchange private pair codes. A link needs one person to request and the other to accept.</p></div>
+      <div class="step"><h3>Both consent, then see results</h3><p>Only when you've <em>both</em> agreed do you see your couple results and what doctors recommend next.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-alt" id="science">
+  <div class="container">
+    <div class="eyebrow">What we check</div>
+    <h2>What we can and can't predict</h2>
+    <div class="grid grid-3 mt-2">
+      <div class="card card-flat"><span class="badge badge-plum">Genetics</span><h3 class="mt-1">Shared recessive genes</h3>
+        <p class="mb-0">Cystic fibrosis, SMA, sickle cell, thalassemias, Tay-Sachs, Gaucher and more. If you both carry the same gene, each pregnancy has a 25% chance of an affected child.</p></div>
+      <div class="card card-flat"><span class="badge badge-plum">Genetics</span><h3 class="mt-1">X-linked conditions</h3>
+        <p class="mb-0">Fragile X, Duchenne muscular dystrophy, hemophilia, G6PD. Carried by the mother, so these matter even when the father tests negative.</p></div>
+      <div class="card card-flat"><span class="badge badge-plum">Chromosomes</span><h3 class="mt-1">Translocations</h3>
+        <p class="mb-0">A karyotype finds balanced rearrangements that raise miscarriage risk, including the one inherited form of Down syndrome.</p></div>
+      <div class="card card-flat"><span class="badge badge-info">Pregnancy</span><h3 class="mt-1">Rh factor & age</h3>
+        <p class="mb-0">Rh-negative mothers need a routine shot in pregnancy. We also show age-related chromosomal chances honestly.</p></div>
+      <div class="card card-flat"><span class="badge badge-info">Sexual health</span><h3 class="mt-1">8-infection STI panel</h3>
+        <p class="mb-0">HIV, syphilis, chlamydia, gonorrhea, trichomoniasis, hepatitis B & C and HSV-2, with up-to-date treatment guidance.</p></div>
+      <div class="card card-flat"><span class="badge badge-muted">Coverage</span><h3 class="mt-1">Gaps between your tests</h3>
+        <p class="mb-0">If one of you carries something the other was never tested for, we tell you exactly which test closes the gap.</p></div>
+    </div>
+
+    <div class="alert alert-info mt-3">
+      <strong>An honest note about Down syndrome.</strong> About 95% of Down syndrome comes from a random extra chromosome 21 when an egg
+      forms. It is <em>not inherited</em> and is not a "mismatch" between partners, so no test before pregnancy can rule it out. Its chance rises with
+      the mother's age, and screening during pregnancy (cell-free DNA from 10 weeks) detects it reliably. The rare inherited form, a translocation, <em>can</em>
+      be found in advance with a karyotype, and Entwine flags it.
+    </div>
+  </div>
+</section>
+
+<section class="section" id="privacy">
+  <div class="container">
+    <div class="eyebrow">Privacy first</div>
+    <h2>Your health data is yours. Full stop.</h2>
+    <div class="grid grid-4 mt-2">
+      <div class="card card-flat"><h3>Double consent</h3><p class="mb-0">Nothing is visible to a partner until both of you opt in. Either of you can withdraw instantly.</p></div>
+      <div class="card card-flat"><h3>You choose the level</h3><p class="mb-0">Share only couple results, add your STI panel, or share your full report. Three separate switches.</p></div>
+      <div class="card card-flat"><h3>Encrypted at rest</h3><p class="mb-0">Reports and documents are encrypted with AES-256. No ad trackers, no third-party scripts.</p></div>
+      <div class="card card-flat"><h3>See who looked</h3><p class="mb-0">An access log shows every time your partner or a lab touched your data. Delete everything in one click.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-alt">
+  <div class="container">
+    <div class="eyebrow">Testing in New York City</div>
+    <h2>Get tested at a hospital near you</h2>
+    <p class="lead">Book carrier screening, STI panels, karyotypes and genetic counseling across all five boroughs. Results go straight to your private
+      Entwine account with a <span class="badge badge-verified">Lab-verified</span> badge.</p>
+    <div class="grid grid-3 mt-2">
+      <% C.HOSPITALS.filter(h => ['sinai', 'nyu', 'monte', 'maimo', 'nyp-queens', 'doh-chelsea'].includes(h.id)).forEach(h => { %>
+        <div class="card card-flat">
+          <span class="badge badge-muted"><%= h.borough %></span>
+          <h3 class="mt-1"><%= h.name %></h3>
+          <p class="small muted mb-0"><%= h.dept %></p>
+          <% if (h.prices.bundle) { %><p class="mt-1 mb-0"><strong><%= H.fmtPrice(h.prices.bundle) %></strong> <small>est. Couple Essentials, per person</small></p>
+          <% } else if (h.prices.sti) { %><p class="mt-1 mb-0"><strong><%= H.fmtPrice(h.prices.sti) %></strong> <small>STI panel</small></p><% } %>
+        </div>
+      <% }) %>
+    </div>
+    <p class="mt-2"><a class="btn btn-ghost" href="/hospitals">See all <%= C.HOSPITALS.length %> locations & prices →</a></p>
+  </div>
+</section>
+
+<section class="section" id="pricing">
+  <div class="container">
+    <div class="eyebrow">Pricing</div>
+    <h2>Simple pricing. Tests billed by the hospital.</h2>
+    <p class="lead">Entwine's fee covers the private matching platform. Lab tests are paid to the hospital, and insurance often covers
+      physician-ordered carrier screening.</p>
+    <div class="grid grid-3 mt-2">
+      <% C.PLANS.forEach(p => { %>
+        <div class="card plan <%= p.featured ? 'featured' : '' %>">
+          <h3><%= p.name %></h3>
+          <div><span class="price"><%= p.price %></span> <small><%= p.per %></small></div>
+          <ul><% p.features.forEach(f => { %><li><%= f %></li><% }) %></ul>
+          <a class="btn <%= p.featured ? 'btn-primary' : 'btn-ghost' %>" href="/signup">Choose <%= p.name %></a>
+        </div>
+      <% }) %>
+    </div>
+    <div class="table-wrap mt-3">
+      <table class="data">
+        <thead><tr><th>Typical NYC test</th><th>Estimated self-pay range</th><th>Results in</th></tr></thead>
+        <tbody>
+          <% C.PACKAGES.forEach(pk => {
+               const ranges = C.HOSPITALS.map(h => h.prices[pk.id]).filter(Boolean);
+               const lo = Math.min(...ranges.map(r => r[0])), hi = Math.max(...ranges.map(r => r[1])); %>
+            <tr><td><strong><%= pk.name %></strong><br><small class="muted"><%= pk.desc %></small></td>
+              <td class="nowrap"><%= H.fmtPrice([lo, hi]) %></td><td class="nowrap"><%= pk.turnaround %></td></tr>
+          <% }) %>
+        </tbody>
+      </table>
+      <p class="small muted mt-1">Estimates only, to be confirmed with each provider. NYC Health Department sexual health clinics test for STIs free of charge.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section section-alt">
+  <div class="narrow faq">
+    <div class="eyebrow">Questions</div>
+    <h2>Frequently asked</h2>
+    <details><summary>Will Entwine tell us not to be together?</summary>
+      <p>No. Entwine never scores your relationship. Sharing a carrier gene is common, and couples in that situation have many ways to a healthy family:
+        IVF with embryo testing, prenatal diagnosis, donors, or simply knowing what to watch for. We show the facts and connect you with a counselor.</p></details>
+    <details><summary>Can my partner see my results without my permission?</summary>
+      <p>No. A partner link alone shares nothing. Results unlock only after you both switch on consent, and you choose whether to include your STI panel
+        or full report. You can withdraw at any time and access stops immediately.</p></details>
+    <details><summary>Is my identity visible?</summary>
+      <p>Your partner sees only your alias. Labs see your booking code and alias. Your email is used only to sign in.</p></details>
+    <details><summary>What if I already have test results?</summary>
+      <p>Upload the PDF or photo and enter the key results. They're marked "self-reported". Results that come straight from a partner lab are marked "Lab-verified".</p></details>
+    <details><summary>Does this work for same-sex couples?</summary>
+      <p>Yes. Sexual-health sharing works the same way, and we show each partner's genetic results individually so you can match them against a donor.</p></details>
+    <details><summary>Is this medical advice?</summary>
+      <p>No. Entwine organizes and explains results. Decisions should be made with a licensed genetic counselor or physician, and we link you to them.</p></details>
+  </div>
+</section>
+
+<section class="section center">
+  <div class="narrow">
+    <h2>Ready to get serious, safely?</h2>
+    <p class="lead">It takes two minutes to create a private account. Your partner can join with your pair code.</p>
+    <a class="btn btn-rose" href="/signup">Create your private account</a>
+  </div>
+</section>
+
+<%- include('partials/foot') %>

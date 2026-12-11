@@ -1,0 +1,23 @@
+<%- include('../partials/head') %>
+<div class="narrow">
+  <div class="page-head">
+    <div class="eyebrow">Release verified results · <%= hospital.name %></div>
+    <h1>Booking <span class="code"><%= booking.code %></span></h1>
+    <p>Patient <strong><%= patient.alias %></strong> · <%= C.packageById(booking.package_id).name %>.
+      Enter results exactly as they appear on the signed lab report. Once released, the patient sees them immediately.</p>
+  </div>
+
+  <% if (errors.length) { %>
+    <div class="alert alert-error" role="alert"><ul><% errors.forEach(e => { %><li><%= e %></li><% }) %></ul></div>
+  <% } %>
+
+  <form class="form" method="post" action="/staff/bookings/<%= booking.id %>/results" enctype="multipart/form-data">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <%- include('../partials/report-fields', { d, staffMode: true }) %>
+    <div class="btn-row">
+      <button class="btn btn-primary" type="submit">Release verified results</button>
+      <a class="btn btn-ghost" href="/staff">Cancel</a>
+    </div>
+  </form>
+</div>
+<%- include('../partials/foot') %>

@@ -1,0 +1,57 @@
+<%- include('partials/head') %>
+<%
+  const statusText = {
+    requested: 'Requested: the lab will confirm',
+    confirmed: 'Confirmed: bring your code and photo ID',
+    collected: 'Sample collected: results usually in 2–3 weeks',
+    resulted: 'Results delivered to your account',
+    cancelled: 'Cancelled'
+  };
+%>
+<div class="container">
+  <div class="page-head">
+    <div class="eyebrow">Lab tests</div>
+    <h1>My bookings</h1>
+    <p>Show your booking code at the hospital. When the lab releases results, they appear in <a href="/reports">My reports</a> as Lab-verified.</p>
+  </div>
+
+  <% if (errors.length) { %>
+    <div class="alert alert-error" role="alert"><ul><% errors.forEach(e => { %><li><%= e %></li><% }) %></ul></div>
+  <% } %>
+
+  <% if (!bookings.length) { %>
+    <div class="card empty"><div class="big">🏥</div><h3>No bookings yet</h3>
+      <p>Choose a hospital or clinic in any of the five boroughs.</p>
+      <a class="btn btn-primary" href="/hospitals">Find a testing location</a></div>
+  <% } else { %>
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>Code</th><th>Test</th><th>Location</th><th>Preferred date</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          <% bookings.forEach(b => { const h = C.hospitalById(b.hospital_id); const p = C.packageById(b.package_id); %>
+            <tr>
+              <td><span class="code"><%= b.code %></span></td>
+              <td><strong><%= p.name %></strong><br><small class="muted">est. <%= H.fmtPrice(h.prices[p.id]) %></small></td>
+              <td><%= h.name %><br><small class="muted"><%= h.address %></small></td>
+              <td class="nowrap"><%= H.fmtDate(b.preferred_date) %></td>
+              <td><span class="badge <%= b.status === 'resulted' ? 'badge-verified' : b.status === 'cancelled' ? 'badge-muted' : 'badge-plum' %>"><%= b.status %></span>
+                <br><small class="muted"><%= statusText[b.status] %></small></td>
+              <td class="right">
+                <% if (b.status === 'resulted' && b.report_id) { %>
+                  <a class="btn btn-ghost btn-sm" href="/reports/<%= b.report_id %>">View results</a>
+                <% } else if (['requested', 'confirmed'].includes(b.status)) { %>
+                  <form method="post" action="/bookings/<%= b.id %>/cancel" data-confirm="Cancel this booking?">
+                    <input type="hidden" name="_csrf" value="<%= csrf %>">
+                    <button class="btn btn-danger btn-sm" type="submit">Cancel</button>
+                  </form>
+                <% } %>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <p class="mt-2"><a class="btn btn-ghost" href="/hospitals">Book another test</a></p>
+  <% } %>
+</div>
+<%- include('partials/foot') %>

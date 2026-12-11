@@ -1,0 +1,122 @@
+<%- include('partials/head') %>
+<%
+  const icons = { clear: '✓', review: '!', counsel: '♥', incomplete: '…' };
+  const groups = [
+    ['high', 'Discuss with a specialist'],
+    ['moderate', 'Worth attention'],
+    ['info', 'Good to know']
+  ];
+  const initials = a => a.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+  const repLine = r => !r ? 'No report yet' : `${r.verified ? 'Lab-verified' : 'Self-reported'} · ${r.lab || ''} · ${H.fmtDate(r.date)}`;
+%>
+<div class="container">
+  <div class="page-head">
+    <div class="eyebrow">Your couple results · private to the two of you</div>
+    <h1><%= me.alias %> &amp; <%= them.alias %></h1>
+  </div>
+
+  <div class="verdict verdict-<%= analysis.verdict %>" role="status">
+    <div class="icon" aria-hidden="true"><%= icons[analysis.verdict] %></div>
+    <div>
+      <h2><%= analysis.headline %></h2>
+      <p><%= analysis.summary %></p>
+    </div>
+  </div>
+
+  <div class="couple-strip">
+    <div class="card card-flat"><div class="who"><span class="avatar"><%= initials(me.alias) %></span>
+      <div><strong><%= me.alias %> (you)</strong><br><small class="muted"><%= repLine(me.report) %></small></div></div></div>
+    <div class="plus center" aria-hidden="true">+</div>
+    <div class="card card-flat"><div class="who"><span class="avatar alt"><%= initials(them.alias) %></span>
+      <div><strong><%= them.alias %></strong><br><small class="muted"><%= repLine(them.report) %></small></div></div></div>
+  </div>
+
+  <% if (analysis.verdict === 'incomplete') { %>
+    <div class="card">
+      <h3>We need both reports</h3>
+      <p><%= !me.report ? 'You haven\'t added a report yet.' : `${them.alias} hasn't added a report yet.` %>
+        Results appear here automatically once both of you have one.</p>
+      <% if (!me.report) { %><div class="btn-row"><a class="btn btn-primary" href="/hospitals">Book a test</a><a class="btn btn-ghost" href="/reports/new">Upload a report</a></div><% } %>
+    </div>
+  <% } else { %>
+
+    <% if (analysis.coverage) { const c = analysis.coverage; %>
+      <div class="card card-flat mb-2">
+        <div class="btn-row"><strong>Screening overlap</strong><span class="muted small">You were both screened for <%= c.bothScreened %> of the <%= c.total %> genes Entwine checks</span></div>
+        <div class="meter mt-1" role="img" aria-label="<%= c.bothScreened %> of <%= c.total %> genes"><span class="w-<%= Math.round(c.bothScreened / c.total * 20) * 5 %>"></span></div>
+        <% if (c.gaps.length) { %><p class="small muted mt-1 mb-0">Not covered by both: <span class="gene"><%= c.gaps.join(', ') %></span>. An expanded carrier screen covers all of these.</p><% } %>
+      </div>
+    <% } %>
+
+    <% if (!analysis.findings.length) { %>
+      <div class="card empty"><div class="big">🌿</div><h3>Nothing to flag</h3><p>No shared risks in what you've both been tested for.</p></div>
+    <% } %>
+
+    <% groups.forEach(([lvl, heading]) => { const list = analysis.findings.filter(f => f.level === lvl); if (!list.length) return; %>
+      <h2 class="mt-3"><%= heading %></h2>
+      <div class="stack">
+        <% list.forEach(f => { %>
+          <article class="finding <%= f.level %>">
+            <header>
+              <h3><%= f.title %></h3>
+              <span class="badge badge-<%= f.level %>"><%= H.LEVEL_LABEL[f.level] %></span>
+            </header>
+            <p class="mb-0"><%= f.detail %></p>
+
+            <% if (f.risk && f.risk.affected !== undefined) {
+                 const nA = Math.round(f.risk.affected * 4), nC = Math.round(f.risk.carrier * 4), nOk = 4 - nA - nC; %>
+              <div class="kids" aria-label="For every 4 pregnancies, on average">
+                <span>Out of 4 pregnancies, on average:</span>
+                <% for (let i = 0; i < nA; i++) { %><span class="kid affected" title="Affected">A</span><% } %>
+                <% for (let i = 0; i < nC; i++) { %><span class="kid carrier" title="Healthy carrier">C</span><% } %>
+                <% for (let i = 0; i < nOk; i++) { %><span class="kid clear" title="Not a carrier">✓</span><% } %>
+              </div>
+              <div class="legend-row"><span><i class="kid affected"></i> affected</span><span><i class="kid carrier"></i> healthy carrier</span><span><i class="kid clear"></i> not a carrier</span></div>
+            <% } else if (f.risk && f.risk.sonsAffected !== undefined && f.level !== 'info') { %>
+              <div class="kids"><span class="badge badge-high">Sons: <%= Math.round(f.risk.sonsAffected * 100) %>% chance affected</span>
+                <% if (f.risk.daughtersAffected) { %><span class="badge badge-high">Daughters: <%= Math.round(f.risk.daughtersAffected * 100) %>% affected</span>
+                <% } else { %><span class="badge badge-moderate">Daughters: <%= Math.round(f.risk.daughtersCarrier * 100) %>% carriers</span><% } %></div>
+            <% } else if (f.risk && f.risk.oneIn) { %>
+              <div class="kids"><span class="badge badge-info">About 1 in <%= f.risk.oneIn.toLocaleString('en-US') %> at delivery</span></div>
+            <% } %>
+
+            <div>
+              <strong class="small">Recommended next steps</strong>
+              <ul><% f.nextSteps.forEach(s => { %><li><%= s %></li><% }) %></ul>
+            </div>
+            <div class="meta">Who to see: <strong><%= f.specialist %></strong> ·
+              <a href="/hospitals?service=<%= f.category === 'sexual-health' ? 'sti' : 'counsel' %>">find one in NYC</a></div>
+          </article>
+        <% }) %>
+      </div>
+    <% }) %>
+
+    <% if (analysis.notes.length) { %>
+      <div class="alert alert-info mt-3"><% analysis.notes.forEach(n => { %><p class="mb-0"><%= n %></p><% }) %></div>
+    <% } %>
+  <% } %>
+
+  <div class="grid grid-2 mt-3">
+    <div class="card card-flat">
+      <h3>What this can't tell you</h3>
+      <ul class="small">
+        <li>Carrier screening lowers risk but can't rule out every genetic condition. Many are new mutations or aren't on any panel.</li>
+        <li>Most Down syndrome is not inherited; it's checked during pregnancy, not before.</li>
+        <li>STI results only reflect exposures up to a few weeks before the test.</li>
+        <li>Self-reported results haven't been checked by a lab.</li>
+      </ul>
+    </div>
+    <div class="card card-flat">
+      <h3>Next, together</h3>
+      <div class="btn-row">
+        <a class="btn btn-primary" href="/hospitals?service=counsel">Book genetic counseling</a>
+        <% if (theirs.full) { %><a class="btn btn-ghost" href="/results/partner-report">View <%= them.alias %>'s full report</a><% } %>
+        <button class="btn btn-ghost no-print" type="button" data-print>Print / save PDF</button>
+      </div>
+      <p class="small muted mt-1 mb-0">Every time either of you opens these results, it's recorded in the other's access log.</p>
+    </div>
+  </div>
+
+  <p class="disclaimer mt-2">Entwine is an information service, not a diagnosis. Figures are population-level estimates. Please review these results with a licensed genetic counselor or physician.</p>
+</div>
+<%- include('partials/foot') %>
