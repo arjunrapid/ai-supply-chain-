@@ -1,0 +1,26 @@
+<%- include('partials/head') %>
+<%
+  // Turn URLs in the plain-text body into links, escaping everything else.
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const linkify = text => esc(text).replace(/https?:\/\/[^\s<]+/g, u => `<a href="${u}">${u}</a>`);
+%>
+<div class="container">
+  <div class="page-head">
+    <div class="eyebrow">Development only</div>
+    <h1>Email outbox</h1>
+    <p>No email server is configured, so emails are kept here instead of being sent. Set <span class="code">SMTP_URL</span> to send real email.
+      This page doesn't exist in production.</p>
+  </div>
+  <% if (!emails.length) { %>
+    <div class="card empty"><h3>No emails yet</h3></div>
+  <% } %>
+  <div class="stack">
+    <% emails.forEach(m => { %>
+      <article class="card card-flat">
+        <div class="btn-row"><strong><%= m.subject %></strong><span class="muted small">to <%= m.to_email %> · <%= m.created_at %> UTC</span></div>
+        <pre class="mail-body"><%- linkify(m.body) %></pre>
+      </article>
+    <% }) %>
+  </div>
+</div>
+<%- include('partials/foot') %>

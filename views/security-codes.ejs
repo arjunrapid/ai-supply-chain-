@@ -1,0 +1,19 @@
+<%- include('partials/head') %>
+<div class="narrow">
+  <div class="page-head">
+    <div class="eyebrow">Two-step sign-in is on</div>
+    <h1>Save your recovery codes</h1>
+    <p>If you lose your phone, each of these codes lets you sign in once. <strong>This is the only time they're shown.</strong>
+      Print them or keep them in a password manager.</p>
+  </div>
+  <div class="card">
+    <ul class="recovery-codes">
+      <% codes.forEach(c => { %><li class="code"><%= c %></li><% }) %>
+    </ul>
+    <div class="btn-row mt-2">
+      <button class="btn btn-ghost no-print" type="button" data-print>Print</button>
+      <a class="btn btn-primary no-print" href="/security">I've saved them</a>
+    </div>
+  </div>
+</div>
+<%- include('partials/foot') %>

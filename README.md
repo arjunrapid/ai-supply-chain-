@@ -12,7 +12,7 @@ and doctor-recommended next steps.
 ```bash
 npm install
 npm start            # http://localhost:3000
-npm test             # 33 tests: matching engine + end-to-end flows
+npm test             # 60 tests: matching engine, end-to-end flows, email, doctor links, two-step sign-in
 ```
 
 Requires Node.js 22.5+ (uses the built-in `node:sqlite`; no database server needed). On first run it creates
@@ -27,7 +27,11 @@ Requires Node.js 22.5+ (uses the built-in `node:sqlite`; no database server need
 | `lab.nyu@entwine.test` | `entwine-staff` | NYU lab portal: confirm Jordan's booking and release verified results |
 
 Every testing location has a lab login: `lab.<id>@entwine.test` (ids in `src/catalog.js`). Reset the demo with
-`npm run seed`. Set `ENTWINE_SEED=off` to start with an empty database and hide the demo box on the sign-in page.
+`npm run seed`. Demo accounts are created only outside production: set `ENTWINE_SEED=off` to start with an empty
+database and hide the demo box on the sign-in page (or `ENTWINE_SEED=on` to force them on).
+
+**Emails in development.** Without `SMTP_URL`, every email (verification, password reset, notifications) lands in the
+dev outbox at <http://localhost:3000/dev/outbox> so you can click the links. The outbox doesn't exist in production.
 
 ## How it works
 
@@ -42,6 +46,10 @@ Every testing location has a lab login: `lab.<id>@entwine.test` (ids in `src/cat
    unlock only when both have consented. Either person can withdraw or end the link, and access stops immediately.
 5. **Results.** A verdict (*No shared risks* / *A few things worth discussing* / *Talk to a specialist together*),
    each finding with the chance per pregnancy, next steps, and which NYC specialist to see.
+6. **Share with a doctor.** Either partner can make a read-only link for a doctor or genetic counselor. It only works
+   after **the other partner approves** it, lasts 14 days, and can be turned off by either of them at any time. Every
+   time the doctor opens it shows in both partners' access logs. Withdrawing consent or ending the link turns off all
+   doctor links at once.
 
 ## What the matching engine checks (`src/compat.js`)
 
@@ -69,6 +77,13 @@ PGT-M, prenatal diagnosis, donors), not a verdict.
   `ENTWINE_DATA_KEY` (64 hex chars) or a key file generated on first run, stored with 0600 permissions.
 - Passwords are hashed with scrypt. Sign-in takes the same time for unknown emails, sign-in attempts are rate-limited,
   and session cookies are HttpOnly + SameSite.
+- **Email verification** is required before linking with a partner. **Password reset** links are single-use, expire
+  after an hour, and sign the account out everywhere. "Forgot password" gives the same answer whether or not the
+  email has an account.
+- **Two-step sign-in** (optional, under Account → Security) with any authenticator app (TOTP, RFC 6238), plus 8
+  single-use recovery codes. Codes can't be reused, and five wrong codes end the attempt. Lab staff can turn it on too.
+- **Emails never contain health information.** Notifications only say that something happened ("your partner
+  consented", "results are ready") and link back to the site. Members can turn update emails off.
 - CSRF tokens on every form; strict Content-Security-Policy (no inline scripts or styles, no third-party anything).
 - Uploads are checked by their real file content (PDF/PNG/JPEG only, 10 MB max) and served back in a sandbox.
 - Labs see booking code, alias, sex and DOB, never email. Staff can only touch their own hospital's bookings.
@@ -92,12 +107,53 @@ src/compat.js           couple compatibility engine (pure functions)
 src/catalog.js          conditions, STIs, hospitals, packages, plans
 src/store.js            data access: users, reports, links, consent, bookings, access log
 src/security.js         encryption, password hashing, tokens
-src/routes/             public, auth, member, couple (partner/consent/results), staff (lab portal)
+src/totp.js             authenticator-app codes and recovery codes
+src/mailer.js           email (SMTP, or the dev outbox) and privacy-safe notifications
+src/routes/             public, auth (sign-up, email, reset), security (two-step), member,
+                        couple (partner/consent/results/doctor links), staff (lab portal)
 src/seed.js             demo data
+src/admin.js            command-line admin (lab logins)
 views/                  EJS templates (server-rendered; works without JavaScript)
 public/                 CSS, logo, tiny progressive-enhancement script
 test/                   node:test suites
 ```
+
+## Running it for real
+
+Everything is configured with environment variables; `.env.example` lists them all.
+
+| Variable | What it does |
+|---|---|
+| `NODE_ENV=production` | Secure cookies, no dev outbox, no demo accounts. |
+| `ENTWINE_BASE_URL` | Public address, e.g. `https://entwine.example`. **Required in production**: email links are built from it, never from the request. |
+| `ENTWINE_DATA_KEY` | 64 hex characters that encrypt reports, uploads and two-step secrets. Keep it in a secret manager; without it the data can't be read. |
+| `ENTWINE_DATA_DIR` | Where the database and encrypted uploads live. Put it on a persistent, backed-up disk. |
+| `SMTP_URL`, `MAIL_FROM` | Outgoing email, e.g. `smtps://user:pass@smtp.example.com:465`. |
+| `ENTWINE_SEED` | `on`/`off` for demo accounts. Defaults to off in production. |
+| `PORT` | Defaults to 3000. |
+
+**With Docker:**
+
+```bash
+cp .env.example .env        # then fill it in
+docker build -t entwine .
+docker run -d -p 3000:3000 --env-file .env -v entwine-data:/app/data entwine
+```
+
+The container runs as a non-root user, stores data in the `/app/data` volume, and reports its health at `/healthz`.
+Put it behind HTTPS (any load balancer or reverse proxy); secure cookies won't work over plain HTTP. It runs as a
+single instance because the database is SQLite.
+
+**Lab logins.** In production there are no demo lab accounts. Create one per hospital contact:
+
+```bash
+npm run admin -- hospitals                         # list hospital ids
+npm run admin -- add-staff nyu lab.lead@nyulangone.example
+npm run admin -- list-staff
+npm run admin -- remove-staff lab.lead@nyulangone.example
+```
+
+It prints a one-time password. In Docker, run it inside the container: `docker exec -it <container> node src/admin.js add-staff ...`.
 
 ## Before a real launch
 
@@ -109,7 +165,7 @@ This is a working prototype, not a production medical service. Before real patie
   through hospital partners.
 - **Integrations:** real result delivery from partner labs (HL7/FHIR) instead of manual entry, and genetic-counselor
   scheduling.
-- **Accounts:** email verification, two-factor sign-in, optional ID verification for "serious" members.
+- **Accounts:** optional ID verification for "serious" members; making two-step sign-in mandatory for lab staff.
 - **Infrastructure:** managed key storage (KMS) with key rotation, Postgres, backups, audit-log retention, a penetration test.
 - **Prior art worth studying:** Dor Yeshorim, a New York-based anonymous premarital carrier-screening program that
   reports only "compatible / not compatible", in the same spirit as Entwine's minimum-disclosure couple results.

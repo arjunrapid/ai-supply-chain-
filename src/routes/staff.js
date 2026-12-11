@@ -9,7 +9,7 @@ function requireStaff(req, res, next) {
   next();
 }
 
-module.exports = function staffRoutes({ store, verifyCsrf }) {
+module.exports = function staffRoutes({ store, verifyCsrf, mailer, baseUrl }) {
   const r = express.Router();
 
   const hospitalBooking = (req, res, next) => {
@@ -32,7 +32,10 @@ module.exports = function staffRoutes({ store, verifyCsrf }) {
   r.post('/staff/bookings/:id/status', requireStaff, hospitalBooking, (req, res) => {
     const next = { confirm: 'confirmed', collect: 'collected', cancel: 'cancelled' }[req.body.action];
     const allowed = { confirmed: ['requested'], collected: ['requested', 'confirmed'], cancelled: ['requested', 'confirmed', 'collected'] };
-    if (next && allowed[next].includes(req.booking.status)) store.setBookingStatus(req.booking.id, next);
+    if (next && allowed[next].includes(req.booking.status)) {
+      store.setBookingStatus(req.booking.id, next);
+      if (next === 'confirmed') mailer.notify(baseUrl(req), req.booking.user_id, 'booking_confirmed');
+    }
     res.redirect('/staff?m=status_updated');
   });
 
@@ -63,6 +66,7 @@ module.exports = function staffRoutes({ store, verifyCsrf }) {
     });
     store.setBookingStatus(req.booking.id, 'resulted', reportId);
     store.log(req.booking.user_id, `${hospital.name} (lab staff)`, `delivered verified results for booking ${req.booking.code}`);
+    mailer.notify(baseUrl(req), req.booking.user_id, 'lab_results');
     res.redirect('/staff?m=results_sent');
   });
 

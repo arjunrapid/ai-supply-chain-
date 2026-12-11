@@ -32,6 +32,7 @@
         <a class="btn btn-primary btn-sm" href="/signup">Get started</a>
       <% } else if (user.role === 'staff') { %>
         <%- nav('/staff', 'Lab portal') %>
+        <%- nav('/security', 'Security') %>
         <form method="post" action="/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="linklike">Sign out</button></form>
       <% } else { %>
         <%- nav('/dashboard', 'Dashboard') %>

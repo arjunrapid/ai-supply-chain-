@@ -1,0 +1,38 @@
+<%- include('partials/head') %>
+<div class="narrow">
+  <div class="page-head">
+    <div class="eyebrow">Account security</div>
+    <h1>Two-step sign-in</h1>
+    <p>With two-step sign-in, a stolen password isn't enough to open your health data: signing in also needs a code from an
+      authenticator app on your phone (Google Authenticator, Microsoft Authenticator, 1Password, Authy and others all work).</p>
+  </div>
+  <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
+
+  <% if (enabled) { %>
+    <div class="card stack">
+      <div class="btn-row"><span class="badge badge-verified">On</span><span>Two-step sign-in is protecting your account.</span></div>
+      <p class="small muted mb-0">Recovery codes left: <strong><%= recoveryLeft %></strong> of 8.
+        <% if (recoveryLeft < 3) { %>Turn two-step sign-in off and on again to get a fresh set.<% } %></p>
+      <hr class="soft">
+      <h3>Turn it off</h3>
+      <form class="form" method="post" action="/security/2fa/disable">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <div class="form-row">
+          <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
+          <div class="field"><label for="code">Current code or recovery code</label><input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" required></div>
+        </div>
+        <button class="btn btn-danger w-auto" type="submit">Turn off two-step sign-in</button>
+      </form>
+    </div>
+  <% } else { %>
+    <div class="card stack">
+      <div class="btn-row"><span class="badge badge-muted">Off</span><span>Recommended for everyone who stores health results here.</span></div>
+      <form method="post" action="/security/2fa/start">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button class="btn btn-primary" type="submit">Set up two-step sign-in</button>
+      </form>
+    </div>
+  <% } %>
+  <p class="mt-2"><a href="<%= user.role === 'staff' ? '/staff' : '/account' %>">← Back</a></p>
+</div>
+<%- include('partials/foot') %>

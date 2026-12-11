@@ -22,15 +22,78 @@ function createStore(db, dataDir) {
     }
   }
 
-  function createUser({ email, password, alias, sex = null, dob = null, borough = null, role = 'member', hospitalId = null }) {
+  function createUser({ email, password, alias, sex = null, dob = null, borough = null, role = 'member', hospitalId = null, emailVerified = false }) {
     const r = run(
-      `INSERT INTO users (email, pass_hash, alias, role, hospital_id, sex, dob, borough, pair_code)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO users (email, pass_hash, alias, role, hospital_id, sex, dob, borough, pair_code, email_verified_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       email.trim().toLowerCase(), sec.hashPassword(password), alias, role, hospitalId, sex, dob, borough,
-      role === 'member' ? uniquePairCode() : null
+      role === 'member' ? uniquePairCode() : null, emailVerified ? new Date().toISOString() : null
     );
     return Number(r.lastInsertRowid);
   }
+
+  function markEmailVerified(id) { run('UPDATE users SET email_verified_at = ? WHERE id = ? AND email_verified_at IS NULL', new Date().toISOString(), id); }
+  function setNotifyEmail(id, on) { run('UPDATE users SET notify_email = ? WHERE id = ?', on ? 1 : 0, id); }
+
+  /** Change a password and sign the user out everywhere. */
+  function setPassword(id, password) {
+    tx(db, () => {
+      run('UPDATE users SET pass_hash = ? WHERE id = ?', sec.hashPassword(password), id);
+      run('DELETE FROM sessions WHERE user_id = ?', id);
+      run(`UPDATE email_tokens SET used_at = ? WHERE user_id = ? AND purpose = 'reset' AND used_at IS NULL`, Date.now(), id);
+    });
+  }
+
+  // ---------- email tokens (verification, password reset) ----------
+  function createEmailToken(userId, purpose, ttlMs) {
+    const token = sec.randomToken();
+    run(`UPDATE email_tokens SET used_at = ? WHERE user_id = ? AND purpose = ? AND used_at IS NULL`, Date.now(), userId, purpose);
+    run('INSERT INTO email_tokens (token_hash, user_id, purpose, expires_at) VALUES (?, ?, ?, ?)',
+      sec.sha256(token), userId, purpose, Date.now() + ttlMs);
+    return token;
+  }
+  /** The token's row if it is unused and unexpired, else null. */
+  function findEmailToken(token, purpose) {
+    if (!token || token.length > 100) return null;
+    const row = one('SELECT * FROM email_tokens WHERE token_hash = ? AND purpose = ?', sec.sha256(token), purpose);
+    return row && !row.used_at && row.expires_at > Date.now() ? row : null;
+  }
+  function useEmailToken(token) { run('UPDATE email_tokens SET used_at = ? WHERE token_hash = ?', Date.now(), sec.sha256(token)); }
+
+  // ---------- two-step sign-in ----------
+  const secretOf = enc => (enc ? sec.decryptJSON(enc).secret : null);
+  function setTotpPending(id, secret) { run('UPDATE users SET totp_pending_enc = ? WHERE id = ?', sec.encryptJSON({ secret }), id); }
+  const getTotpPending = u => secretOf(u.totp_pending_enc);
+  const getTotpSecret = u => secretOf(u.totp_secret_enc);
+  function enableTotp(id, secret, step, recoveryHashes) {
+    run(`UPDATE users SET totp_secret_enc = ?, totp_pending_enc = NULL, totp_last_step = ?, recovery_hashes = ? WHERE id = ?`,
+      sec.encryptJSON({ secret }), step, JSON.stringify(recoveryHashes), id);
+  }
+  function disableTotp(id) {
+    run(`UPDATE users SET totp_secret_enc = NULL, totp_pending_enc = NULL, totp_last_step = NULL, recovery_hashes = NULL WHERE id = ?`, id);
+  }
+  function setTotpLastStep(id, step) { run('UPDATE users SET totp_last_step = ? WHERE id = ?', step, id); }
+  function setRecoveryHashes(id, hashes) { run('UPDATE users SET recovery_hashes = ? WHERE id = ?', JSON.stringify(hashes), id); }
+
+  // Password accepted, second step pending: valid 10 minutes, 5 tries.
+  function createChallenge(userId, nextPath) {
+    const token = sec.randomToken();
+    run('DELETE FROM login_challenges WHERE expires_at < ?', Date.now());
+    run('INSERT INTO login_challenges (token_hash, user_id, next_path, expires_at) VALUES (?, ?, ?, ?)',
+      sec.sha256(token), userId, nextPath, Date.now() + 10 * 60000);
+    return token;
+  }
+  function getChallenge(token) {
+    if (!token) return null;
+    const c = one('SELECT * FROM login_challenges WHERE token_hash = ?', sec.sha256(token));
+    return c && c.expires_at > Date.now() && c.attempts < 5 ? c : null;
+  }
+  function failChallenge(token) { run('UPDATE login_challenges SET attempts = attempts + 1 WHERE token_hash = ?', sec.sha256(token)); }
+  function deleteChallenge(token) { run('DELETE FROM login_challenges WHERE token_hash = ?', sec.sha256(token)); }
+
+  // ---------- dev outbox (used when no SMTP server is configured) ----------
+  function recordOutbox({ to, subject, text }) { run('INSERT INTO outbox (to_email, subject, body) VALUES (?, ?, ?)', to, subject, text); }
+  const listOutbox = (limit = 50) => all('SELECT * FROM outbox ORDER BY id DESC LIMIT ?', limit);
 
   const getUser = id => one('SELECT * FROM users WHERE id = ?', id);
   const getUserByEmail = email => one('SELECT * FROM users WHERE email = ?', String(email).trim().toLowerCase());
@@ -153,7 +216,7 @@ function createStore(db, dataDir) {
     const existing = one(`SELECT 1 FROM links WHERE status = 'pending' AND requester_id = ? AND recipient_id = ?`, target.id, requesterId);
     if (existing) return { error: 'they_requested_you' };
     run('INSERT INTO links (requester_id, recipient_id) VALUES (?, ?)', requesterId, target.id);
-    return { ok: true };
+    return { ok: true, targetId: target.id };
   }
 
   function respondLink(userId, linkId, accept) {
@@ -185,6 +248,7 @@ function createStore(db, dataDir) {
     tx(db, () => {
       run(`UPDATE links SET status = 'ended', ended_at = datetime('now') WHERE id = ?`, link.id);
       run('DELETE FROM consents WHERE link_id = ?', link.id);
+      run(`UPDATE doctor_shares SET revoked_at = datetime('now') WHERE link_id = ? AND revoked_at IS NULL`, link.id);
     });
   }
 
@@ -207,6 +271,67 @@ function createStore(db, dataDir) {
       linkId, userId, g, g && sti ? 1 : 0, g && full ? 1 : 0);
   }
 
+  // ---------- doctor share links ----------
+  // A couple can give a doctor a read-only link to their results. One partner creates it, the other
+  // must approve it before it works. Approved links last 14 days; unapproved ones lapse after 7.
+  const SHARE_PENDING_MS = 7 * 86400000;
+  const SHARE_ACTIVE_MS = 14 * 86400000;
+  const MAX_SHARES = 5;
+
+  function shareStatus(s) {
+    if (s.revoked_at) return 'revoked';
+    if (s.expires_at < Date.now()) return 'expired';
+    return s.approved_by ? 'active' : 'pending';
+  }
+
+  function listDoctorShares(linkId) {
+    return all('SELECT * FROM doctor_shares WHERE link_id = ? ORDER BY id DESC', linkId).map(s => ({
+      ...s, status: shareStatus(s), token: sec.decryptJSON(s.token_enc).token
+    }));
+  }
+
+  function createDoctorShare(linkId, userId, label) {
+    const live = listDoctorShares(linkId).filter(s => s.status === 'active' || s.status === 'pending');
+    if (live.length >= MAX_SHARES) return { error: 'share_limit' };
+    const token = sec.randomToken(24);
+    const r = run(`INSERT INTO doctor_shares (link_id, created_by, label, token_hash, token_enc, expires_at)
+                   VALUES (?, ?, ?, ?, ?, ?)`,
+      linkId, userId, label, sec.sha256(token), sec.encryptJSON({ token }), Date.now() + SHARE_PENDING_MS);
+    return { ok: true, id: Number(r.lastInsertRowid) };
+  }
+
+  const getDoctorShare = (linkId, id) => {
+    const s = one('SELECT * FROM doctor_shares WHERE id = ? AND link_id = ?', id, linkId);
+    return s ? { ...s, status: shareStatus(s) } : null;
+  };
+
+  /** Only the partner who did not create the link can approve it. */
+  function approveDoctorShare(linkId, id, userId) {
+    const s = getDoctorShare(linkId, id);
+    if (!s || s.status !== 'pending' || s.created_by === userId) return null;
+    run('UPDATE doctor_shares SET approved_by = ?, expires_at = ? WHERE id = ?', userId, Date.now() + SHARE_ACTIVE_MS, id);
+    return s;
+  }
+
+  function revokeDoctorShare(linkId, id) {
+    const s = getDoctorShare(linkId, id);
+    if (!s || s.revoked_at) return null;
+    run(`UPDATE doctor_shares SET revoked_at = datetime('now') WHERE id = ?`, id);
+    return s;
+  }
+
+  function revokeAllDoctorShares(linkId) {
+    run(`UPDATE doctor_shares SET revoked_at = datetime('now') WHERE link_id = ? AND revoked_at IS NULL`, linkId);
+  }
+
+  function findDoctorShare(token) {
+    if (!token || token.length > 100) return null;
+    const s = one('SELECT * FROM doctor_shares WHERE token_hash = ?', sec.sha256(token));
+    return s ? { ...s, status: shareStatus(s) } : null;
+  }
+
+  const getLink = id => one('SELECT * FROM links WHERE id = ?', id);
+
   // ---------- access log ----------
   function log(ownerId, actorLabel, action) {
     // Collapse repeats of the same event within 10 minutes (e.g. refreshing the results page).
@@ -218,11 +343,15 @@ function createStore(db, dataDir) {
 
   return {
     db, createUser, getUser, getUserByEmail, getUserByPairCode, updateAlias, regeneratePairCode, deleteUser,
+    markEmailVerified, setNotifyEmail, setPassword, createEmailToken, findEmailToken, useEmailToken, recordOutbox, listOutbox,
+    setTotpPending, getTotpPending, getTotpSecret, enableTotp, disableTotp, setTotpLastStep, setRecoveryHashes,
+    createChallenge, getChallenge, failChallenge, deleteChallenge,
     createSession, getSession, deleteSession, purgeSessions,
     createReport, listReports, getReport, activeReport, readReportFile, deleteReport,
     createBooking, listBookings, listHospitalBookings, getBooking, setBookingStatus,
     activeLink, incomingRequests, outgoingRequest, requestLink, respondLink, cancelOutgoing, endLink,
-    getConsent, setConsent, log, listLog
+    getConsent, setConsent, log, listLog,
+    listDoctorShares, createDoctorShare, getDoctorShare, approveDoctorShare, revokeDoctorShare, revokeAllDoctorShares, findDoctorShare, getLink
   };
 }
 

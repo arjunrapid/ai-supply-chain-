@@ -2,8 +2,8 @@
 const { createApp } = require('./src/app');
 const { seedIfEmpty } = require('./src/seed');
 
-const { app, store } = createApp();
-if (process.env.ENTWINE_SEED !== 'off' && seedIfEmpty(store)) {
+const { app, store, demo } = createApp();
+if (demo && seedIfEmpty(store)) {
   console.log('First run: demo accounts created (see README).');
 }
 

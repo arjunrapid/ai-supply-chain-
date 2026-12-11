@@ -1,11 +1,6 @@
 <%- include('partials/head') %>
 <%
   const icons = { clear: '✓', review: '!', counsel: '♥', incomplete: '…' };
-  const groups = [
-    ['high', 'Discuss with a specialist'],
-    ['moderate', 'Worth attention'],
-    ['info', 'Good to know']
-  ];
   const initials = a => a.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
   const repLine = r => !r ? 'No report yet' : `${r.verified ? 'Lab-verified' : 'Self-reported'} · ${r.lab || ''} · ${H.fmtDate(r.date)}`;
 %>
@@ -40,60 +35,7 @@
     </div>
   <% } else { %>
 
-    <% if (analysis.coverage) { const c = analysis.coverage; %>
-      <div class="card card-flat mb-2">
-        <div class="btn-row"><strong>Screening overlap</strong><span class="muted small">You were both screened for <%= c.bothScreened %> of the <%= c.total %> genes Entwine checks</span></div>
-        <div class="meter mt-1" role="img" aria-label="<%= c.bothScreened %> of <%= c.total %> genes"><span class="w-<%= Math.round(c.bothScreened / c.total * 20) * 5 %>"></span></div>
-        <% if (c.gaps.length) { %><p class="small muted mt-1 mb-0">Not covered by both: <span class="gene"><%= c.gaps.join(', ') %></span>. An expanded carrier screen covers all of these.</p><% } %>
-      </div>
-    <% } %>
-
-    <% if (!analysis.findings.length) { %>
-      <div class="card empty"><div class="big">🌿</div><h3>Nothing to flag</h3><p>No shared risks in what you've both been tested for.</p></div>
-    <% } %>
-
-    <% groups.forEach(([lvl, heading]) => { const list = analysis.findings.filter(f => f.level === lvl); if (!list.length) return; %>
-      <h2 class="mt-3"><%= heading %></h2>
-      <div class="stack">
-        <% list.forEach(f => { %>
-          <article class="finding <%= f.level %>">
-            <header>
-              <h3><%= f.title %></h3>
-              <span class="badge badge-<%= f.level %>"><%= H.LEVEL_LABEL[f.level] %></span>
-            </header>
-            <p class="mb-0"><%= f.detail %></p>
-
-            <% if (f.risk && f.risk.affected !== undefined) {
-                 const nA = Math.round(f.risk.affected * 4), nC = Math.round(f.risk.carrier * 4), nOk = 4 - nA - nC; %>
-              <div class="kids" aria-label="For every 4 pregnancies, on average">
-                <span>Out of 4 pregnancies, on average:</span>
-                <% for (let i = 0; i < nA; i++) { %><span class="kid affected" title="Affected">A</span><% } %>
-                <% for (let i = 0; i < nC; i++) { %><span class="kid carrier" title="Healthy carrier">C</span><% } %>
-                <% for (let i = 0; i < nOk; i++) { %><span class="kid clear" title="Not a carrier">✓</span><% } %>
-              </div>
-              <div class="legend-row"><span><i class="kid affected"></i> affected</span><span><i class="kid carrier"></i> healthy carrier</span><span><i class="kid clear"></i> not a carrier</span></div>
-            <% } else if (f.risk && f.risk.sonsAffected !== undefined && f.level !== 'info') { %>
-              <div class="kids"><span class="badge badge-high">Sons: <%= Math.round(f.risk.sonsAffected * 100) %>% chance affected</span>
-                <% if (f.risk.daughtersAffected) { %><span class="badge badge-high">Daughters: <%= Math.round(f.risk.daughtersAffected * 100) %>% affected</span>
-                <% } else { %><span class="badge badge-moderate">Daughters: <%= Math.round(f.risk.daughtersCarrier * 100) %>% carriers</span><% } %></div>
-            <% } else if (f.risk && f.risk.oneIn) { %>
-              <div class="kids"><span class="badge badge-info">About 1 in <%= f.risk.oneIn.toLocaleString('en-US') %> at delivery</span></div>
-            <% } %>
-
-            <div>
-              <strong class="small">Recommended next steps</strong>
-              <ul><% f.nextSteps.forEach(s => { %><li><%= s %></li><% }) %></ul>
-            </div>
-            <div class="meta">Who to see: <strong><%= f.specialist %></strong> ·
-              <a href="/hospitals?service=<%= f.category === 'sexual-health' ? 'sti' : 'counsel' %>">find one in NYC</a></div>
-          </article>
-        <% }) %>
-      </div>
-    <% }) %>
-
-    <% if (analysis.notes.length) { %>
-      <div class="alert alert-info mt-3"><% analysis.notes.forEach(n => { %><p class="mb-0"><%= n %></p><% }) %></div>
-    <% } %>
+    <%- include('partials/findings', { analysis, forDoctor: false }) %>
   <% } %>
 
   <div class="grid grid-2 mt-3">
@@ -116,6 +58,50 @@
       <p class="small muted mt-1 mb-0">Every time either of you opens these results, it's recorded in the other's access log.</p>
     </div>
   </div>
+
+  <section class="card mt-3 no-print" id="doctor">
+    <h3>Share with your doctor</h3>
+    <p class="small muted">Give a doctor or genetic counselor a private, read-only link to these couple results. It works only after
+      <strong>both</strong> of you approve, lasts 14 days, and stops the moment either of you turns it off or withdraws consent.
+      Full reports and documents are never included. Every view shows up in both your access logs.</p>
+
+    <% if (shares.length) { %>
+      <ul class="price-list mb-2">
+        <% shares.forEach(sh => { const mine = sh.created_by === user.id; %>
+          <li class="share-row">
+            <div>
+              <strong><%= sh.label %></strong>
+              <% if (sh.status === 'active') { %><span class="badge badge-verified">Active until <%= H.fmtDate(new Date(sh.expires_at).toISOString().slice(0, 10)) %></span>
+              <% } else if (sh.status === 'pending') { %><span class="badge badge-moderate"><%= mine ? `Waiting for ${them.alias}` : 'Needs your approval' %></span>
+              <% } else { %><span class="badge badge-muted"><%= sh.status === 'revoked' ? 'Turned off' : 'Expired' %></span><% } %>
+              <% if (sh.status === 'active') { %>
+                <input class="share-url code" type="text" readonly value="<%= base %>/doctor/<%= sh.token %>" aria-label="Link for <%= sh.label %>">
+              <% } %>
+            </div>
+            <div class="btn-row">
+              <% if (sh.status === 'pending' && !mine) { %>
+                <form method="post" action="/results/doctor-links/<%= sh.id %>/approve"><input type="hidden" name="_csrf" value="<%= csrf %>">
+                  <button class="btn btn-primary btn-sm" type="submit">Approve</button></form>
+              <% } %>
+              <% if (sh.status === 'active' || sh.status === 'pending') { %>
+                <form method="post" action="/results/doctor-links/<%= sh.id %>/revoke"><input type="hidden" name="_csrf" value="<%= csrf %>">
+                  <button class="btn btn-danger btn-sm" type="submit"><%= sh.status === 'pending' && !mine ? 'Decline' : 'Turn off' %></button></form>
+              <% } %>
+            </div>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+
+    <form class="form-inline" method="post" action="/results/doctor-links">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="field">
+        <label for="label">Who is it for?</label>
+        <input id="label" name="label" type="text" maxlength="80" placeholder="e.g. Dr. Lee, genetic counselor" required>
+      </div>
+      <button class="btn btn-ghost" type="submit">Create doctor link</button>
+    </form>
+  </section>
 
   <p class="disclaimer mt-2">Entwine is an information service, not a diagnosis. Figures are population-level estimates. Please review these results with a licensed genetic counselor or physician.</p>
 </div>

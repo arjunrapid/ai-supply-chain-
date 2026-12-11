@@ -125,6 +125,11 @@ module.exports = function memberRoutes({ store, verifyCsrf, logout }) {
     res.redirect('/account?m=alias_saved');
   });
 
+  r.post('/account/notifications', requireMember, (req, res) => {
+    store.setNotifyEmail(req.user.id, req.body.notify_email === 'on');
+    res.redirect('/account?m=prefs_saved');
+  });
+
   r.post('/account/delete', requireMember, (req, res) => {
     const ok = req.body.confirm === 'DELETE' && verifyPassword(String(req.body.password || ''), req.user.pass_hash);
     if (!ok) {

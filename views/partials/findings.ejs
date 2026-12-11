@@ -1,0 +1,58 @@
+<%
+  const groups = [['high', 'Discuss with a specialist'], ['moderate', 'Worth attention'], ['info', 'Good to know']];
+  const doctorView = typeof forDoctor !== 'undefined' && forDoctor;
+%>
+    <% if (analysis.coverage) { const c = analysis.coverage; %>
+      <div class="card card-flat mb-2">
+        <div class="btn-row"><strong>Screening overlap</strong><span class="muted small"><%= doctorView ? 'Both partners were' : 'You were both' %> screened for <%= c.bothScreened %> of the <%= c.total %> genes Entwine checks</span></div>
+        <div class="meter mt-1" role="img" aria-label="<%= c.bothScreened %> of <%= c.total %> genes"><span class="w-<%= Math.round(c.bothScreened / c.total * 20) * 5 %>"></span></div>
+        <% if (c.gaps.length) { %><p class="small muted mt-1 mb-0">Not covered by both: <span class="gene"><%= c.gaps.join(', ') %></span>. An expanded carrier screen covers all of these.</p><% } %>
+      </div>
+    <% } %>
+
+    <% if (!analysis.findings.length) { %>
+      <div class="card empty"><div class="big">🌿</div><h3>Nothing to flag</h3><p>No shared risks in what you've both been tested for.</p></div>
+    <% } %>
+
+    <% groups.forEach(([lvl, heading]) => { const list = analysis.findings.filter(f => f.level === lvl); if (!list.length) return; %>
+      <h2 class="mt-3"><%= heading %></h2>
+      <div class="stack">
+        <% list.forEach(f => { %>
+          <article class="finding <%= f.level %>">
+            <header>
+              <h3><%= f.title %></h3>
+              <span class="badge badge-<%= f.level %>"><%= H.LEVEL_LABEL[f.level] %></span>
+            </header>
+            <p class="mb-0"><%= f.detail %></p>
+
+            <% if (f.risk && f.risk.affected !== undefined) {
+                 const nA = Math.round(f.risk.affected * 4), nC = Math.round(f.risk.carrier * 4), nOk = 4 - nA - nC; %>
+              <div class="kids" aria-label="For every 4 pregnancies, on average">
+                <span>Out of 4 pregnancies, on average:</span>
+                <% for (let i = 0; i < nA; i++) { %><span class="kid affected" title="Affected">A</span><% } %>
+                <% for (let i = 0; i < nC; i++) { %><span class="kid carrier" title="Healthy carrier">C</span><% } %>
+                <% for (let i = 0; i < nOk; i++) { %><span class="kid clear" title="Not a carrier">✓</span><% } %>
+              </div>
+              <div class="legend-row"><span><i class="kid affected"></i> affected</span><span><i class="kid carrier"></i> healthy carrier</span><span><i class="kid clear"></i> not a carrier</span></div>
+            <% } else if (f.risk && f.risk.sonsAffected !== undefined && f.level !== 'info') { %>
+              <div class="kids"><span class="badge badge-high">Sons: <%= Math.round(f.risk.sonsAffected * 100) %>% chance affected</span>
+                <% if (f.risk.daughtersAffected) { %><span class="badge badge-high">Daughters: <%= Math.round(f.risk.daughtersAffected * 100) %>% affected</span>
+                <% } else { %><span class="badge badge-moderate">Daughters: <%= Math.round(f.risk.daughtersCarrier * 100) %>% carriers</span><% } %></div>
+            <% } else if (f.risk && f.risk.oneIn) { %>
+              <div class="kids"><span class="badge badge-info">About 1 in <%= f.risk.oneIn.toLocaleString('en-US') %> at delivery</span></div>
+            <% } %>
+
+            <div>
+              <strong class="small">Recommended next steps</strong>
+              <ul><% f.nextSteps.forEach(s => { %><li><%= s %></li><% }) %></ul>
+            </div>
+            <div class="meta">Who to see: <strong><%= f.specialist %></strong><% if (!doctorView) { %> ·
+              <a href="/hospitals?service=<%= f.category === 'sexual-health' ? 'sti' : 'counsel' %>">find one in NYC</a><% } %></div>
+          </article>
+        <% }) %>
+      </div>
+    <% }) %>
+
+    <% if (analysis.notes.length) { %>
+      <div class="alert alert-info mt-3"><% analysis.notes.forEach(n => { %><p class="mb-0"><%= n %></p><% }) %></div>
+    <% } %>

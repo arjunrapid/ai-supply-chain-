@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title><%= title %></title>
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="/js/app.js" defer></script>
+</head>
+<body>
+<%
+  const icons = { clear: '✓', review: '!', counsel: '♥', incomplete: '…' };
+  const repLine = r => !r ? 'No report on file' : `${r.verified ? 'Lab-verified' : 'Self-reported (not checked by a lab)'} · ${r.lab || ''} · tested ${H.fmtDate(r.date)}`;
+%>
+<header class="site-header">
+  <div class="container">
+    <span class="brand"><img src="/img/logo.svg" alt="" width="34" height="34"> Entwine</span>
+    <span class="nav small muted">Read-only clinician view</span>
+  </div>
+</header>
+<main id="main">
+  <div class="container">
+    <div class="page-head">
+      <div class="eyebrow">Shared with <%= share.label %> · link valid until <%= H.fmtDate(new Date(share.expires_at).toISOString().slice(0, 10)) %></div>
+      <h1>Couple results: <%= people[0].alias %> &amp; <%= people[1].alias %></h1>
+      <p>Both partners approved sharing these results with you. They see each time this page is opened. Partners are identified by alias only;
+        please confirm identity at the appointment.</p>
+    </div>
+
+    <div class="grid grid-2 mb-2">
+      <% people.forEach((p, i) => { %>
+        <div class="card card-flat"><strong><%= p.alias %></strong><br><small class="muted"><%= repLine(p.report) %></small></div>
+      <% }) %>
+    </div>
+
+    <div class="verdict verdict-<%= analysis.verdict %> mb-2" role="status">
+      <div class="icon" aria-hidden="true"><%= icons[analysis.verdict] %></div>
+      <div><h2><%= analysis.headline %></h2><p><%= analysis.summary %></p></div>
+    </div>
+
+    <% if (analysis.verdict !== 'incomplete') { %>
+      <%- include('partials/findings', { analysis, forDoctor: true }) %>
+    <% } %>
+
+    <div class="card card-flat mt-3">
+      <h3>For the clinician</h3>
+      <ul class="small">
+        <li>Results come from each partner's most recent report. Lab-verified results were entered by a partner laboratory; self-reported ones were typed in by the patient from their own documents.</li>
+        <li>Risk figures assume standard Mendelian inheritance and the commonly cited age-specific trisomy 21 rates (Hook 1983). Variant-level detail (for example, CFTR genotype or FMR1 repeat size) is not included.</li>
+        <li>STI results appear only for partners who chose to share them.</li>
+      </ul>
+      <button class="btn btn-ghost btn-sm no-print" type="button" data-print>Print / save PDF</button>
+    </div>
+    <p class="disclaimer mt-2">Generated <%= H.fmtDate(new Date().toISOString().slice(0, 10)) %> by Entwine, an information service, not a diagnostic laboratory.</p>
+  </div>
+</main>
+</body>
+</html>

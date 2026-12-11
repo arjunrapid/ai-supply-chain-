@@ -43,6 +43,27 @@
       </div>
 
       <div class="card">
+        <h3>Two-step sign-in</h3>
+        <p class="small muted">Protect your health data with a code from your phone, so a stolen password isn't enough.</p>
+        <div class="btn-row">
+          <span class="badge <%= user.totp_secret_enc ? 'badge-verified' : 'badge-muted' %>"><%= user.totp_secret_enc ? 'On' : 'Off' %></span>
+          <a class="btn btn-ghost btn-sm" href="/security"><%= user.totp_secret_enc ? 'Manage' : 'Set up' %></a>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Email updates</h3>
+        <p class="small muted">Emails only say that something happened, never any health details.</p>
+        <form class="form" method="post" action="/account/notifications">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <label class="check"><input type="checkbox" name="notify_email" <%= user.notify_email ? 'checked' : '' %>>
+            <span>Email me about partner requests, consent changes, results and bookings</span></label>
+          <button class="btn btn-ghost btn-sm w-auto" type="submit">Save</button>
+        </form>
+        <p class="small muted mt-1 mb-0">Email <%= user.email_verified_at ? 'confirmed ✓' : 'not confirmed yet' %>. Password resets and security alerts are always sent.</p>
+      </div>
+
+      <div class="card">
         <h3>Delete my account</h3>
         <p class="small muted">Permanently deletes your account, reports, uploaded documents, bookings, partner link and consent. This can't be undone.</p>
         <form class="form" method="post" action="/account/delete">

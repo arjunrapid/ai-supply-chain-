@@ -9,4 +9,7 @@
     var t = e.target.closest && e.target.closest('[data-print]');
     if (t) window.print();
   });
+  document.addEventListener('focusin', function (e) {
+    if (e.target.classList && e.target.classList.contains('share-url')) e.target.select();
+  });
 })();

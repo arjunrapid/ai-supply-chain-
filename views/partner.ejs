@@ -7,6 +7,14 @@
                 : 'Exchange pair codes with the person you are dating. One of you sends a request, the other accepts. You can only be linked with one person at a time.' %></p>
   </div>
 
+  <% if (!user.email_verified_at && !link) { %>
+    <div class="alert alert-warn btn-row">
+      <span><strong>Confirm your email first.</strong> Linking is open to confirmed accounts only. Check your inbox for our link.</span>
+      <form method="post" action="/verify-email/resend"><input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button class="btn btn-ghost btn-sm" type="submit">Send a new link</button></form>
+    </div>
+  <% } %>
+
   <% if (link) { %>
     <div class="grid grid-2">
       <div class="card" id="consent">

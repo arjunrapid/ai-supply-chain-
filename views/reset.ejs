@@ -1,0 +1,22 @@
+<%- include('partials/head') %>
+<div class="narrow">
+  <div class="page-head">
+    <h1>Choose a new password</h1>
+    <p>After you save it, every device signed in to your account is signed out.</p>
+  </div>
+  <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
+  <form class="form card" method="post" action="/reset/<%= token %>">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="field">
+      <label for="password">New password</label>
+      <input id="password" name="password" type="password" autocomplete="new-password" minlength="10" required>
+      <span class="help">At least 10 characters.</span>
+    </div>
+    <div class="field">
+      <label for="confirm">Type it again</label>
+      <input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="10" required>
+    </div>
+    <button class="btn btn-primary" type="submit">Save new password</button>
+  </form>
+</div>
+<%- include('partials/foot') %>

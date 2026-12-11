@@ -100,6 +100,8 @@ function seedIfEmpty(store) {
       carrier: allNegative({ scd: 'carrier' }), sti: stiNegative(), stiTestDate: '2026-11-02', notes: DEMO_NOTE
     }
   });
+  // Demo accounts are pre-confirmed so linking works straight away.
+  store.db.prepare("UPDATE users SET email_verified_at = datetime('now')").run();
   return true;
 }
 

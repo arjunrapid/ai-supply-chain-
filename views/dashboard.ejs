@@ -24,6 +24,14 @@
     <p>Here's where you are. Nothing about you is visible to anyone until you consent.</p>
   </div>
 
+  <% if (!user.email_verified_at) { %>
+    <div class="alert alert-warn btn-row">
+      <span><strong>Confirm your email</strong> to link with a partner. We sent a link to <%= user.email %>.</span>
+      <form method="post" action="/verify-email/resend"><input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button class="btn btn-ghost btn-sm" type="submit">Send a new link</button></form>
+    </div>
+  <% } %>
+
   <div class="grid grid-2">
     <div>
       <ol class="checklist">

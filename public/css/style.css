@@ -306,3 +306,14 @@ details.book form { margin-top: 12px; }
   .page-head { padding-top: 24px; }
   .hero { padding-top: 40px; }
 }
+.mail-body { white-space: pre-wrap; font-family: var(--sans); font-size: .93rem; margin: 10px 0 0; color: var(--ink-2); }
+.alert.btn-row { justify-content: space-between; }
+.share-row { align-items: center; flex-wrap: wrap; padding: 10px 0; }
+.share-row > div:first-child { display: grid; gap: 6px; justify-items: start; flex: 1 1 320px; }
+.share-url { font-size: .8rem; padding: 7px 10px; width: min(100%, 560px); }
+.form-inline { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
+.form-inline .field { flex: 1 1 280px; }
+.qr { border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 6px; }
+.secret-key { font-size: .95rem; word-spacing: .3em; margin: 4px auto 0; max-width: 17em; white-space: normal; }
+.recovery-codes { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.recovery-codes li { background: #f6f0fb; border-radius: 8px; padding: 10px 12px; text-align: center; font-size: 1.05rem; }

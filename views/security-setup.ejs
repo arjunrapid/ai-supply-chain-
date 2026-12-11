@@ -1,0 +1,26 @@
+<%- include('partials/head') %>
+<div class="narrow">
+  <div class="page-head">
+    <div class="eyebrow">Two-step sign-in · setup</div>
+    <h1>Scan with your authenticator app</h1>
+    <p>Open your authenticator app, add an account, and scan this code. It appears in the app under your alias, never your email.</p>
+  </div>
+  <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
+  <div class="card grid grid-2 grid-top">
+    <div class="center">
+      <img class="qr" src="<%= qr %>" alt="QR code for your authenticator app" width="220" height="220">
+      <p class="small muted mb-0">Can't scan? Enter this key instead:</p>
+      <p class="code secret-key"><%= secret %></p>
+    </div>
+    <form class="form" method="post" action="/security/2fa/enable">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="field">
+        <label for="code">Enter the 6-digit code your app shows</label>
+        <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required autofocus class="code">
+      </div>
+      <button class="btn btn-primary" type="submit">Turn on</button>
+      <a class="small" href="/security">Cancel</a>
+    </form>
+  </div>
+</div>
+<%- include('partials/foot') %>

@@ -4,47 +4,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const request = require('supertest');
+const { harness } = require('./helpers');
 const { createApp } = require('../src/app');
 
-const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'entwine-test-'));
-const { app, store, db } = createApp({ dataDir });
-test.after(() => fs.rmSync(dataDir, { recursive: true, force: true }));
-
-const PDF = Buffer.from('%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n');
-
-async function csrfFrom(agent, url) {
-  const res = await agent.get(url);
-  const m = res.text.match(/name="_csrf" value="([^"]+)"/);
-  assert.ok(m, `no CSRF token on ${url} (status ${res.status})`);
-  return m[1];
-}
-
-async function post(agent, url, form, from = url) {
-  const _csrf = await csrfFrom(agent, from);
-  return agent.post(url).type('form').send({ _csrf, ...form });
-}
-
-let n = 0;
-async function signup(over = {}) {
-  const agent = request.agent(app);
-  const email = `user${++n}@example.test`;
-  const res = await post(agent, '/signup', {
-    email, password: 'correct horse battery', alias: over.alias || `Alias ${n}`,
-    sex: over.sex || 'female', dob: over.dob || '1994-03-10', borough: 'Brooklyn', pledge: 'on', terms: 'on'
-  });
-  assert.equal(res.status, 302, res.text.slice(0, 500));
-  assert.equal(res.headers.location, '/dashboard?m=welcome');
-  return { agent, email, user: store.getUserByEmail(email) };
-}
-
-async function uploadReport(agent, fields, withFile = true) {
-  const _csrf = await csrfFrom(agent, '/reports/new');
-  let req = agent.post('/reports').field('_csrf', _csrf);
-  for (const [k, v] of Object.entries(fields)) req = req.field(k, v);
-  if (withFile) req = req.attach('file', PDF, { filename: 'my-report.pdf', contentType: 'application/pdf' });
-  return req;
-}
+const h = harness();
+const { app, store, db, dataDir, request, PDF, csrfFrom, post, signup, uploadReport } = h;
+test.after(h.cleanup);
 
 test('public pages render', async () => {
   for (const url of ['/', '/hospitals', '/hospitals?borough=Bronx', '/privacy', '/login', '/signup']) {

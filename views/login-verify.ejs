@@ -1,0 +1,18 @@
+<%- include('partials/head') %>
+<div class="narrow">
+  <div class="page-head">
+    <h1>Two-step sign-in</h1>
+    <p>Enter the 6-digit code from your authenticator app. Lost your phone? Use one of your recovery codes instead.</p>
+  </div>
+  <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
+  <form class="form card" method="post" action="/login/verify">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="field">
+      <label for="code">Code</label>
+      <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required autofocus class="code">
+    </div>
+    <button class="btn btn-primary" type="submit">Verify and sign in</button>
+    <p class="small muted mb-0"><a href="/login">Start over</a></p>
+  </form>
+</div>
+<%- include('partials/foot') %>

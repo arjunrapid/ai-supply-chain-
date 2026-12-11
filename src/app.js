@@ -8,6 +8,7 @@ const multer = require('multer');
 const sec = require('./security');
 const { openDb } = require('./db');
 const { createStore } = require('./store');
+const { createMailer } = require('./mailer');
 const C = require('./catalog');
 const H = require('./helpers');
 
@@ -32,7 +33,16 @@ const MESSAGES = {
   consent_revoked: 'Consent withdrawn. Your partner can no longer see anything from you.',
   alias_saved: 'Alias updated.',
   status_updated: 'Booking updated.',
-  results_sent: 'Verified results delivered to the patient\'s Entwine account.'
+  results_sent: 'Verified results delivered to the patient\'s Entwine account.',
+  email_verified: 'Email confirmed. You can now link with a partner.',
+  verification_sent: 'We sent a new confirmation link to your email.',
+  reset_sent: 'If an account exists for that email, we\'ve sent a reset link. It expires in 1 hour.',
+  password_reset: 'Password changed and all other sessions signed out. Please sign in with your new password.',
+  prefs_saved: 'Email preferences saved.',
+  share_created: 'Doctor link created. It starts working once your partner approves it.',
+  share_approved: 'Doctor link approved. It is now active.',
+  share_revoked: 'Doctor link turned off.',
+  twofa_off: 'Two-step sign-in is turned off.'
 };
 
 const ERRORS = {
@@ -43,7 +53,11 @@ const ERRORS = {
   they_requested_you: 'This person has already sent you a request — accept it below.',
   not_found: 'That request is no longer available.',
   rate: 'Too many attempts. Please wait a few minutes and try again.',
-  csrf: 'Your session expired. Please try again.'
+  csrf: 'Your session expired. Please try again.',
+  verify_email: 'Please confirm your email address first. Check your inbox for our link, or send a new one.',
+  bad_token: 'That link is invalid or has expired. Please request a new one.',
+  share_label: 'Add a short label for the doctor link, such as the doctor\'s name.',
+  share_limit: 'You already have 5 doctor links. Turn one off first.'
 };
 
 function parseCookies(header) {
@@ -64,6 +78,18 @@ function createApp(opts = {}) {
   const db = openDb(opts.dbFile || path.join(dataDir, 'entwine.db'));
   const store = createStore(db, dataDir);
   const production = process.env.NODE_ENV === 'production';
+  // Demo accounts have published passwords: on by default only outside production.
+  const demo = process.env.ENTWINE_SEED ? process.env.ENTWINE_SEED === 'on' : !production;
+  if (production && !process.env.ENTWINE_DATA_KEY) {
+    console.warn('ENTWINE_DATA_KEY is not set: the encryption key is stored in the data folder. Set it from a secret store in production.');
+  }
+  const mailer = createMailer(store, { smtpUrl: opts.smtpUrl });
+
+  // Links in emails must never be built from the request's Host header in production
+  // (an attacker could otherwise get password-reset links pointing at their own site).
+  const configuredBase = (process.env.ENTWINE_BASE_URL || '').replace(/\/+$/, '');
+  if (production && !configuredBase) throw new Error('Set ENTWINE_BASE_URL (e.g. https://entwine.example) in production.');
+  const baseUrl = req => configuredBase || `${req.protocol}://${req.get('host')}`;
 
   const app = express();
   app.set('view engine', 'ejs');
@@ -115,7 +141,7 @@ function createApp(opts = {}) {
     Object.assign(res.locals, {
       user: req.user, csrf: req.csrfToken, path: req.path, C, H,
       flash: MESSAGES[req.query.m] || null, flashError: ERRORS[req.query.e] || null,
-      title: 'Entwine', demo: process.env.ENTWINE_SEED !== 'off'
+      title: 'Entwine', demo
     });
     next();
   });
@@ -134,7 +160,7 @@ function createApp(opts = {}) {
   });
 
   const ctx = {
-    store, verifyCsrf, production,
+    store, verifyCsrf, production, mailer, baseUrl,
     login(res, userId) {
       res.cookie(SESSION_COOKIE, store.createSession(userId), { ...cookieOpts, maxAge: 7 * 86400000 });
     },
@@ -144,11 +170,21 @@ function createApp(opts = {}) {
     }
   };
 
+  // For load balancers and container health checks.
+  app.get('/healthz', (req, res) => {
+    try { db.prepare('SELECT 1').get(); res.json({ ok: true }); } catch { res.status(503).json({ ok: false }); }
+  });
+
   app.use(require('./routes/public')(ctx));
   app.use(require('./routes/auth')(ctx));
+  app.use(require('./routes/security')(ctx));
   app.use(require('./routes/member')(ctx));
   app.use(require('./routes/couple')(ctx));
   app.use(require('./routes/staff')(ctx));
+
+  if (mailer.outboxEnabled) {
+    app.get('/dev/outbox', (req, res) => res.render('outbox', { title: 'Dev outbox — Entwine', emails: store.listOutbox() }));
+  }
 
   app.use((req, res) => res.status(404).render('error', { title: 'Not found', message: 'We couldn\'t find that page.', status: 404 }));
 
@@ -163,7 +199,7 @@ function createApp(opts = {}) {
   });
 
   setInterval(() => store.purgeSessions(), 3600000).unref();
-  return { app, store, db };
+  return { app, store, db, demo };
 }
 
 module.exports = { createApp };
