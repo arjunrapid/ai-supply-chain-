@@ -12,7 +12,8 @@ const { createMailer } = require('./mailer');
 const C = require('./catalog');
 const H = require('./helpers');
 
-const ROOT = path.join(__dirname, '..');
+// Project folder (views/, public/). A bundler can move this file, so hosts may pass opts.root instead.
+const ROOT = typeof __dirname === 'string' ? path.join(__dirname, '..') : process.cwd();
 const SESSION_COOKIE = 'ent_sid';
 const CSRF_COOKIE = 'ent_csrf';
 
@@ -84,7 +85,8 @@ function platformBaseUrl(env) {
 function createApp(opts = {}) {
   // Vercel's disk is read-only apart from /tmp, which is wiped whenever an instance stops.
   const onVercel = !!process.env.VERCEL;
-  const dataDir = opts.dataDir || process.env.ENTWINE_DATA_DIR || (onVercel ? '/tmp/entwine' : path.join(ROOT, 'data'));
+  const root = opts.root || ROOT;
+  const dataDir = opts.dataDir || process.env.ENTWINE_DATA_DIR || (onVercel ? '/tmp/entwine' : path.join(root, 'data'));
   fs.mkdirSync(dataDir, { recursive: true });
   sec.initKey(dataDir);
   const db = openDb(opts.dbFile || path.join(dataDir, 'entwine.db'));
@@ -107,7 +109,7 @@ function createApp(opts = {}) {
 
   const app = express();
   app.set('view engine', 'ejs');
-  app.set('views', path.join(ROOT, 'views'));
+  app.set('views', path.join(root, 'views'));
   app.disable('x-powered-by');
   if (production) app.set('trust proxy', 1);
 
@@ -126,7 +128,7 @@ function createApp(opts = {}) {
     },
     referrerPolicy: { policy: 'no-referrer' }
   }));
-  app.use(express.static(path.join(ROOT, 'public'), { maxAge: production ? '1d' : 0 }));
+  app.use(express.static(path.join(root, 'public'), { maxAge: production ? '1d' : 0 }));
   app.use(express.urlencoded({ extended: false, limit: '100kb' }));
 
   const cookieOpts = { httpOnly: true, sameSite: 'lax', secure: production, path: '/' };
