@@ -107,9 +107,11 @@ const MAGIC = {
   'image/jpeg': b => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff
 };
 
+// Vercel refuses request bodies over 4.5 MB, so uploads are capped lower there.
+const UPLOAD_MB = process.env.VERCEL ? 4 : 10;
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 80 },
+  limits: { fileSize: UPLOAD_MB * 1024 * 1024, files: 1, fields: 80 },
   fileFilter: (req, file, cb) => cb(null, Object.prototype.hasOwnProperty.call(MAGIC, file.mimetype))
 });
 
@@ -138,5 +140,5 @@ const LEVEL_LABEL = { high: 'Discuss with a specialist', moderate: 'Worth attent
 
 module.exports = {
   BOROUGHS, SEXES, isoToday, validDate, ageFrom, fmtDate, fmtPrice, randomAlias, cleanText,
-  parseReportForm, upload, checkedFile, rateLimiter, LEVEL_LABEL
+  parseReportForm, upload, UPLOAD_MB, checkedFile, rateLimiter, LEVEL_LABEL
 };

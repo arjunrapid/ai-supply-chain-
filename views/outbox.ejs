@@ -6,10 +6,17 @@
 %>
 <div class="container">
   <div class="page-head">
-    <div class="eyebrow">Development only</div>
-    <h1>Email outbox</h1>
-    <p>No email server is configured, so emails are kept here instead of being sent. Set <span class="code">SMTP_URL</span> to send real email.
-      This page doesn't exist in production.</p>
+    <% if (own) { %>
+      <div class="eyebrow">Preview site</div>
+      <h1>Your emails</h1>
+      <p>Email isn't connected on this preview, so the messages Entwine would have sent to <strong><%= user.email %></strong> are kept here.
+        Only you can see them.</p>
+    <% } else { %>
+      <div class="eyebrow">Development only</div>
+      <h1>Email outbox</h1>
+      <p>No email server is configured, so emails are kept here instead of being sent. Set <span class="code">SMTP_URL</span> to send real email.
+        This page doesn't exist in production.</p>
+    <% } %>
   </div>
   <% if (!emails.length) { %>
     <div class="card empty"><h3>No emails yet</h3></div>
@@ -17,7 +24,7 @@
   <div class="stack">
     <% emails.forEach(m => { %>
       <article class="card card-flat">
-        <div class="btn-row"><strong><%= m.subject %></strong><span class="muted small">to <%= m.to_email %> · <%= m.created_at %> UTC</span></div>
+        <div class="btn-row"><strong><%= m.subject %></strong><span class="muted small"><% if (!own) { %>to <%= m.to_email %> · <% } %><%= m.created_at %> UTC</span></div>
         <pre class="mail-body"><%- linkify(m.body) %></pre>
       </article>
     <% }) %>

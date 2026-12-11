@@ -72,3 +72,63 @@ test('production: demo accounts off by default, dev outbox hidden, base URL requ
     fs.rmSync(dataDir, { recursive: true, force: true });
   }
 });
+
+test('email links use the address the platform assigns, never the request', () => {
+  const { platformBaseUrl } = require('../src/app');
+  assert.equal(platformBaseUrl({ ENTWINE_BASE_URL: 'https://entwine.example' }), 'https://entwine.example');
+  assert.equal(platformBaseUrl({ VERCEL: '1', VERCEL_ENV: 'production', VERCEL_PROJECT_PRODUCTION_URL: 'entwine-nyc.vercel.app', VERCEL_URL: 'x-123.vercel.app' }), 'https://entwine-nyc.vercel.app');
+  assert.equal(platformBaseUrl({ VERCEL: '1', VERCEL_ENV: 'preview', VERCEL_URL: 'x-123.vercel.app' }), 'https://x-123.vercel.app');
+  assert.equal(platformBaseUrl({ RENDER_EXTERNAL_URL: 'https://entwine.onrender.com' }), 'https://entwine.onrender.com');
+  assert.equal(platformBaseUrl({}), '');
+});
+
+test('on Vercel: preview notice, demo accounts, and each member sees only their own emails', async () => {
+  const saved = { ...process.env };
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'entwine-vercel-'));
+  try {
+    for (const k of ['ENTWINE_BASE_URL', 'ENTWINE_SEED', 'ENTWINE_PREVIEW', 'ENTWINE_DATA_KEY']) delete process.env[k];
+    Object.assign(process.env, { NODE_ENV: 'production', VERCEL: '1', VERCEL_ENV: 'production', VERCEL_PROJECT_PRODUCTION_URL: 'entwine-nyc.vercel.app' });
+    const { app, store, demo, preview } = createApp({ dataDir, smtpUrl: '' });
+    assert.equal(preview, true);
+    assert.equal(demo, true);
+    assert.match((await request(app).get('/')).text, /Preview site/);
+    assert.equal((await request(app).get('/dev/outbox')).status, 404, 'no shared outbox');
+    assert.equal((await request(app).get('/preview/inbox')).status, 302, 'inbox needs sign-in');
+
+    // Production cookies are Secure, which a test client won't send over plain HTTP; carry them by hand.
+    function browser() {
+      const jar = {};
+      const keep = res => { for (const c of res.headers['set-cookie'] || []) { const [kv] = c.split(';'); const i = kv.indexOf('='); jar[kv.slice(0, i)] = kv.slice(i + 1); } return res; };
+      const cookie = () => Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; ');
+      return {
+        get: url => request(app).get(url).set('Cookie', cookie()).then(keep),
+        post: (url, form) => request(app).post(url).set('Cookie', cookie()).type('form').send(form).then(keep)
+      };
+    }
+    async function signup(email) {
+      const b = browser();
+      const page = await b.get('/signup');
+      const _csrf = page.text.match(/name="_csrf" value="([^"]+)"/)[1];
+      const res = await b.post('/signup', { _csrf, email, password: 'correct horse battery', alias: email.split('@')[0],
+        sex: 'female', dob: '1994-03-10', borough: 'Brooklyn', pledge: 'on', terms: 'on' });
+      assert.equal(res.status, 302);
+      return b;
+    }
+    const ana = await signup('ana@example.test');
+    const ben = await signup('ben@example.test');
+
+    const inbox = await ana.get('/preview/inbox');
+    assert.equal(inbox.status, 200);
+    assert.match(inbox.text, /https:\/\/entwine-nyc\.vercel\.app\/verify-email\//, 'links point at the Vercel address');
+    assert.doesNotMatch(inbox.text, /ben@example\.test/, "Ben's email isn't shown to Ana");
+    const link = inbox.text.match(/https:\/\/entwine-nyc\.vercel\.app(\/verify-email\/[^"<\s]+)/)[1];
+    await ana.get(link);
+    assert.ok(store.getUserByEmail('ana@example.test').email_verified_at, 'Ana can confirm her email from her inbox');
+    const benInbox = (await ben.get('/preview/inbox')).text;
+    assert.equal(benInbox.match(/<article/g).length, 1, 'Ben sees only his own email');
+    assert.ok(!benInbox.includes(link), "Ana's link isn't in Ben's inbox");
+  } finally {
+    process.env = saved;
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});

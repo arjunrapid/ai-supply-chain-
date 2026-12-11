@@ -12,7 +12,7 @@ and doctor-recommended next steps.
 ```bash
 npm install
 npm start            # http://localhost:3000
-npm test             # 60 tests: matching engine, end-to-end flows, email, doctor links, two-step sign-in
+npm test             # 62 tests: matching engine, end-to-end flows, email, doctor links, two-step sign-in
 ```
 
 Requires Node.js 22.5+ (uses the built-in `node:sqlite`; no database server needed). On first run it creates
@@ -102,6 +102,8 @@ Booking in the app creates a request in the (simulated) lab portal; it doesn't b
 
 ```
 server.js               entry point
+api/index.js, vercel.json  Vercel entry point and settings
+Dockerfile              production container
 src/app.js              Express app: security headers, sessions, CSRF, routing
 src/compat.js           couple compatibility engine (pure functions)
 src/catalog.js          conditions, STIs, hospitals, packages, plans
@@ -129,7 +131,8 @@ Everything is configured with environment variables; `.env.example` lists them a
 | `ENTWINE_DATA_KEY` | 64 hex characters that encrypt reports, uploads and two-step secrets. Keep it in a secret manager; without it the data can't be read. |
 | `ENTWINE_DATA_DIR` | Where the database and encrypted uploads live. Put it on a persistent, backed-up disk. |
 | `SMTP_URL`, `MAIL_FROM` | Outgoing email, e.g. `smtps://user:pass@smtp.example.com:465`. |
-| `ENTWINE_SEED` | `on`/`off` for demo accounts. Defaults to off in production. |
+| `ENTWINE_SEED` | `on`/`off` for demo accounts. Defaults to off in production (on for a preview). |
+| `ENTWINE_PREVIEW` | `on` shows a "Preview site, data resets" notice on every page. Defaults to on when running on Vercel. |
 | `PORT` | Defaults to 3000. |
 
 **With Docker:**
@@ -143,6 +146,19 @@ docker run -d -p 3000:3000 --env-file .env -v entwine-data:/app/data entwine
 The container runs as a non-root user, stores data in the `/app/data` volume, and reports its health at `/healthz`.
 Put it behind HTTPS (any load balancer or reverse proxy); secure cookies won't work over plain HTTP. It runs as a
 single instance because the database is SQLite.
+
+**On Vercel (preview):** the repository is ready to import as it is (`vercel.json` and `api/index.js`).
+
+1. Go to <https://vercel.com/new>, sign in with GitHub, and pick this repository under *Import Git Repository*.
+2. Name the project (for example `entwine-nyc`), leave every build setting as it is, and click **Deploy**.
+3. Open `https://<project-name>.vercel.app`. Every push to the branch redeploys it.
+
+Vercel functions have no permanent disk: the database lives in `/tmp`, which is wiped whenever Vercel starts a new
+instance. So on Vercel Entwine runs as a **preview**: a notice on every page says data resets, demo accounts are created
+on each start, and since there's no email server each member can read the emails sent to them at `/preview/inbox`.
+Uploads are capped at 4 MB (Vercel's request limit). To keep real data on Vercel, the storage layer needs to move to a
+hosted database (for example Postgres from Vercel's Storage tab); the Docker image on a host with a persistent disk
+needs no changes.
 
 **Lab logins.** In production there are no demo lab accounts. Create one per hospital contact:
 

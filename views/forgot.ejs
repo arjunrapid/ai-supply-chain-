@@ -4,6 +4,7 @@
     <h1>Reset your password</h1>
     <p>Enter the email you signed up with. If it matches an account, we'll send a link to choose a new password.</p>
   </div>
+  <% if (inbox) { %><div class="alert alert-warn">Email isn't connected on this preview site, so reset links can't be delivered. Demo accounts use the password <span class="code">entwine-demo</span>.</div><% } %>
   <form class="form card" method="post" action="/forgot">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="field">

@@ -32,6 +32,8 @@ function createMailer(store, opts = {}) {
   const smtpUrl = opts.smtpUrl !== undefined ? opts.smtpUrl : process.env.SMTP_URL;
   const from = process.env.MAIL_FROM || 'Entwine <no-reply@entwine.invalid>';
   const production = process.env.NODE_ENV === 'production';
+  // A preview site (temporary data, no email server) keeps emails so members can see their own.
+  const keep = !production || !!opts.preview;
   const transport = smtpUrl ? nodemailer.createTransport(smtpUrl) : null;
 
   /** Send without blocking the request; a mail failure never breaks the page. */
@@ -39,8 +41,8 @@ function createMailer(store, opts = {}) {
     const body = text + FOOTER;
     if (transport) {
       transport.sendMail({ from, to, subject, text: body }).catch(err => console.error('Email failed:', err.message));
-    } else if (!production) {
-      store.recordOutbox({ to, subject, text: body });
+    } else if (keep) {
+      store.recordOutbox({ to: String(to).toLowerCase(), subject, text: body });
     } else {
       console.warn(`SMTP_URL is not set; email "${subject}" was not sent.`);
     }
@@ -54,7 +56,8 @@ function createMailer(store, opts = {}) {
     send({ to: u.email, subject: `Entwine: ${e[0]}`, text: `${e[1]}\n\n${baseUrl}${e[2]}` });
   }
 
-  return { send, notify, outboxEnabled: !transport && !production };
+  // outbox: the whole dev outbox; inbox: a preview site's "your emails" page for the signed-in member.
+  return { send, notify, outboxEnabled: !transport && !production, inboxEnabled: !transport && production && !!opts.preview };
 }
 
 module.exports = { createMailer, EVENTS };

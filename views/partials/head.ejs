@@ -47,5 +47,11 @@
   </div>
 </header>
 <main id="main">
+<% if (preview) { %>
+  <div class="preview-bar" role="note"><div class="container">
+    <strong>Preview site.</strong> Data is reset from time to time<% if (inbox) { %> and email isn't connected<% } %>. Please don't enter real health information.
+    <% if (inbox && user) { %><a href="/preview/inbox">Your emails</a><% } %>
+  </div></div>
+<% } %>
 <% if (flash) { %><div class="container"><div class="alert alert-ok" role="status"><%= flash %></div></div><% } %>
 <% if (flashError) { %><div class="container"><div class="alert alert-error" role="alert"><%= flashError %></div></div><% } %>

@@ -91,7 +91,7 @@
   <div class="field file-drop">
     <label for="file"><%= isStaff ? 'Attach the signed lab report (optional)' : 'Upload your report (optional)' %></label>
     <input id="file" name="file" type="file" accept="application/pdf,image/png,image/jpeg">
-    <span class="help">PDF, PNG or JPEG up to 10 MB. Encrypted before it's stored.</span>
+    <span class="help">PDF, PNG or JPEG up to <%= H.UPLOAD_MB %> MB. Encrypted before it's stored.</span>
   </div>
   <div class="field">
     <label for="notes">Notes (optional)</label>

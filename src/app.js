@@ -71,23 +71,37 @@ function parseCookies(header) {
   return out;
 }
 
+/** Public address for email links: set explicitly, or the one the hosting platform assigns (never the Host header). */
+function platformBaseUrl(env) {
+  if (env.ENTWINE_BASE_URL) return env.ENTWINE_BASE_URL;
+  if (env.VERCEL) {
+    const host = env.VERCEL_ENV === 'production' ? env.VERCEL_PROJECT_PRODUCTION_URL : env.VERCEL_URL;
+    if (host) return `https://${host}`;
+  }
+  return env.RENDER_EXTERNAL_URL || '';
+}
+
 function createApp(opts = {}) {
-  const dataDir = opts.dataDir || process.env.ENTWINE_DATA_DIR || path.join(ROOT, 'data');
+  // Vercel's disk is read-only apart from /tmp, which is wiped whenever an instance stops.
+  const onVercel = !!process.env.VERCEL;
+  const dataDir = opts.dataDir || process.env.ENTWINE_DATA_DIR || (onVercel ? '/tmp/entwine' : path.join(ROOT, 'data'));
   fs.mkdirSync(dataDir, { recursive: true });
   sec.initKey(dataDir);
   const db = openDb(opts.dbFile || path.join(dataDir, 'entwine.db'));
   const store = createStore(db, dataDir);
   const production = process.env.NODE_ENV === 'production';
-  // Demo accounts have published passwords: on by default only outside production.
-  const demo = process.env.ENTWINE_SEED ? process.env.ENTWINE_SEED === 'on' : !production;
-  if (production && !process.env.ENTWINE_DATA_KEY) {
+  // Preview: data may vanish at any time (e.g. Vercel without a hosted database). Shown on every page.
+  const preview = process.env.ENTWINE_PREVIEW ? process.env.ENTWINE_PREVIEW === 'on' : onVercel;
+  // Demo accounts have published passwords: on by default only outside production, or on a preview.
+  const demo = process.env.ENTWINE_SEED ? process.env.ENTWINE_SEED === 'on' : (!production || preview);
+  if (production && !preview && !process.env.ENTWINE_DATA_KEY) {
     console.warn('ENTWINE_DATA_KEY is not set: the encryption key is stored in the data folder. Set it from a secret store in production.');
   }
-  const mailer = createMailer(store, { smtpUrl: opts.smtpUrl });
+  const mailer = createMailer(store, { smtpUrl: opts.smtpUrl, preview });
 
   // Links in emails must never be built from the request's Host header in production
   // (an attacker could otherwise get password-reset links pointing at their own site).
-  const configuredBase = (process.env.ENTWINE_BASE_URL || '').replace(/\/+$/, '');
+  const configuredBase = platformBaseUrl(process.env).replace(/\/+$/, '');
   if (production && !configuredBase) throw new Error('Set ENTWINE_BASE_URL (e.g. https://entwine.example) in production.');
   const baseUrl = req => configuredBase || `${req.protocol}://${req.get('host')}`;
 
@@ -141,7 +155,7 @@ function createApp(opts = {}) {
     Object.assign(res.locals, {
       user: req.user, csrf: req.csrfToken, path: req.path, C, H,
       flash: MESSAGES[req.query.m] || null, flashError: ERRORS[req.query.e] || null,
-      title: 'Entwine', demo
+      title: 'Entwine', demo, preview, inbox: mailer.inboxEnabled
     });
     next();
   });
@@ -183,7 +197,14 @@ function createApp(opts = {}) {
   app.use(require('./routes/staff')(ctx));
 
   if (mailer.outboxEnabled) {
-    app.get('/dev/outbox', (req, res) => res.render('outbox', { title: 'Dev outbox — Entwine', emails: store.listOutbox() }));
+    app.get('/dev/outbox', (req, res) => res.render('outbox', { title: 'Dev outbox — Entwine', emails: store.listOutbox(), own: false }));
+  }
+  if (mailer.inboxEnabled) {
+    // Preview only: a member sees the emails sent to their own address, nobody else's.
+    app.get('/preview/inbox', (req, res) => {
+      if (!req.user) return res.redirect('/login?next=' + encodeURIComponent('/preview/inbox'));
+      res.render('outbox', { title: 'Your emails — Entwine', emails: store.listInbox(req.user.email), own: true });
+    });
   }
 
   app.use((req, res) => res.status(404).render('error', { title: 'Not found', message: 'We couldn\'t find that page.', status: 404 }));
@@ -191,7 +212,7 @@ function createApp(opts = {}) {
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
     if (err instanceof multer.MulterError) {
-      const message = err.code === 'LIMIT_FILE_SIZE' ? 'That file is larger than 10 MB.' : 'The upload could not be processed.';
+      const message = err.code === 'LIMIT_FILE_SIZE' ? `That file is larger than ${H.UPLOAD_MB} MB.` : 'The upload could not be processed.';
       return res.status(400).render('error', { title: 'Upload problem', message, status: 400 });
     }
     console.error(err);
@@ -199,7 +220,7 @@ function createApp(opts = {}) {
   });
 
   setInterval(() => store.purgeSessions(), 3600000).unref();
-  return { app, store, db, demo };
+  return { app, store, db, demo, preview };
 }
 
-module.exports = { createApp };
+module.exports = { createApp, platformBaseUrl };

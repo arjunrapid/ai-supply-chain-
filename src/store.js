@@ -94,6 +94,7 @@ function createStore(db, dataDir) {
   // ---------- dev outbox (used when no SMTP server is configured) ----------
   function recordOutbox({ to, subject, text }) { run('INSERT INTO outbox (to_email, subject, body) VALUES (?, ?, ?)', to, subject, text); }
   const listOutbox = (limit = 50) => all('SELECT * FROM outbox ORDER BY id DESC LIMIT ?', limit);
+  const listInbox = (email, limit = 20) => all('SELECT * FROM outbox WHERE to_email = ? ORDER BY id DESC LIMIT ?', String(email).toLowerCase(), limit);
 
   const getUser = id => one('SELECT * FROM users WHERE id = ?', id);
   const getUserByEmail = email => one('SELECT * FROM users WHERE email = ?', String(email).trim().toLowerCase());
@@ -343,7 +344,7 @@ function createStore(db, dataDir) {
 
   return {
     db, createUser, getUser, getUserByEmail, getUserByPairCode, updateAlias, regeneratePairCode, deleteUser,
-    markEmailVerified, setNotifyEmail, setPassword, createEmailToken, findEmailToken, useEmailToken, recordOutbox, listOutbox,
+    markEmailVerified, setNotifyEmail, setPassword, createEmailToken, findEmailToken, useEmailToken, recordOutbox, listOutbox, listInbox,
     setTotpPending, getTotpPending, getTotpSecret, enableTotp, disableTotp, setTotpLastStep, setRecoveryHashes,
     createChallenge, getChallenge, failChallenge, deleteChallenge,
     createSession, getSession, deleteSession, purgeSessions,
