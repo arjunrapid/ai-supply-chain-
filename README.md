@@ -103,6 +103,7 @@ Booking in the app creates a request in the (simulated) lab portal; it doesn't b
 ```
 server.js               entry point
 api/index.js, vercel.json  Vercel entry point and settings
+netlify/server/, netlify.toml  Netlify entry point and settings
 Dockerfile              production container
 src/app.js              Express app: security headers, sessions, CSRF, routing
 src/compat.js           couple compatibility engine (pure functions)
@@ -159,6 +160,11 @@ on each start, and since there's no email server each member can read the emails
 Uploads are capped at 4 MB (Vercel's request limit). To keep real data on Vercel, the storage layer needs to move to a
 hosted database (for example Postgres from Vercel's Storage tab); the Docker image on a host with a persistent disk
 needs no changes.
+
+**On Netlify (preview):** `netlify.toml` and `netlify/server/index.mjs` run the Express app on Netlify Server
+(Node 24). Static files come from the CDN and every other request goes to the app. Like Vercel, Netlify keeps no files
+between instances (the server stops after 5 idle minutes and `/tmp` is wiped), so it runs as the same labelled preview.
+Set `ENTWINE_BASE_URL` (e.g. `https://entwine-nyc.netlify.app`) in the project's environment variables, scoped to Functions.
 
 **Lab logins.** In production there are no demo lab accounts. Create one per hospital contact:
 

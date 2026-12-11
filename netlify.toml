@@ -1,0 +1,7 @@
+# Netlify: static files from public/ are served by the CDN; every other request goes to
+# the Express app through Netlify Server (netlify/server/index.mjs).
+[build]
+  publish = "public"
+
+[build.environment]
+  NODE_VERSION = "24"
